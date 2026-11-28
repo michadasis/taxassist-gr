@@ -8,13 +8,16 @@ Docker Compose · GitHub Actions
 
 ![CI](https://github.com/michadasis/taxassist-gr/actions/workflows/ci.yml/badge.svg)
 
-**Live demo: [taxassist-gr.vercel.app](https://taxassist-gr.vercel.app)** (Gemini Flash-Lite, read-only knowledge base)
+**Live demo: [taxassist-gr.vercel.app](https://taxassist-gr.vercel.app)** (Gemini Flash-Lite and Gemini Embedding 2,
+read-only knowledge base)
 
 ## What it does
 
 - **Chat with streaming:** the answer appears word by word (Server-Sent Events).
-- **RAG over your documents:** upload PDF, Markdown or text files. They are split into chunks, embedded and
-  stored as vectors. The answer cites the chunks it used as `[1]`, `[2]`, shown under the message.
+- **RAG over official texts:** the knowledge base holds the consolidated VAT Code (law 5144/2024), the Tax
+  Procedure Code (law 4987/2022) and AADE's 2026 FAQs for the E1 and E3 returns and myDATAapp: over 500 pages
+  in 791 chunks. The answer cites the chunks it used as `[1]`, `[2]`, shown under the message.
+  Locally you can also upload your own PDF, Markdown or text files.
 - **Tool calling agent:** the model decides when to search the documents, calculate income tax with the
   progressive scale (2025 and 2026 scales) or calculate VAT. The UI shows each tool call and its arguments.
 - **Runs without an API key:** a fake model (`LLM_PROVIDER=fake`) makes the whole flow work offline, which is
@@ -48,6 +51,18 @@ flowchart LR
 | `frontend/src/app/chat/` | Chat page, SSE reader, safe formatting of the answer |
 | `frontend/src/app/documents/` | Upload, list and delete documents |
 
+## Knowledge base
+
+`backend/scripts/extract_sources.py` turns the official AADE PDFs into clean text in `backend/data/knowledge`
+(joining lines cut by the PDF layout, dropping tables of contents), with the source URL on top of each file.
+`backend/scripts/build_index.py` then chunks and embeds everything once and saves the result in
+`backend/data/index` (vectors as float32, chunks as JSON). The server loads that index at startup instead of
+calling the embedding API for hundreds of chunks, which matters on serverless platforms that start often.
+The index is only used if it was built with the same embedding model and size the app is configured with.
+
+Chunks are 2,000 characters with 250 of overlap: law articles are long, and the free Gemini tier allows
+1,000 embedding requests per day per model, which a smaller chunk size (2,400 chunks) did not fit.
+
 ## Decisions
 
 - **No LangChain.** The agent loop is ~60 lines, written out so every step can be read and tested.
@@ -58,8 +73,11 @@ flowchart LR
   functions; the model only decides when to call them and explains the result.
 - **A `VectorStore` Protocol with two implementations.** In-memory for development and tests, pgvector for
   persistence. The rest of the code does not know which one it uses.
-- **Exact vector search.** With thousands of chunks, comparing against all of them is fast enough. An HNSW
-  index (`CREATE INDEX ... USING hnsw`) is the next step for much larger collections.
+- **Exact vector search.** With hundreds or thousands of chunks, comparing against all of them takes
+  milliseconds and is always exact. An HNSW index (`CREATE INDEX ... USING hnsw`) is the next step for much
+  larger collections.
+- **Search failures don't end the chat.** If the embedding API is down or out of quota, the search tool tells
+  the model, which says so to the user instead of guessing.
 - **Stateless chat API.** The frontend sends the conversation with each request, so any backend instance can
   serve it.
 - **Provider fields are passed back untouched.** Gemini's thinking models attach a `thought_signature` to
@@ -117,7 +135,10 @@ CI runs both, a PostgreSQL + pgvector integration test, linting with ruff, and t
 
 ## Limits
 
-- The tax notes in `backend/data/knowledge` are demo material written for this project, not official sources.
+- The texts are extracted automatically from AADE's PDFs; the authentic texts are the ones in the Government
+  Gazette (ΦΕΚ). The four short notes (`01-` to `04-`) are demo material written for this project.
+- The Income Tax Code is not in the knowledge base yet (no official consolidated PDF was found); income tax
+  is covered by the calculation tool.
 - The income tax tool applies only the scale: no employee tax reduction, no special rates for young people or
   families. Verify any figure with AADE or an accountant.
 - No authentication: this is a demo, not a multi-user service.
