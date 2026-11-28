@@ -93,3 +93,16 @@ def test_step_limit_forces_a_final_answer():
     events = list(make_agent(llm, max_steps=2).run([{"role": "user", "content": "ΦΠΑ;"}]))
     assert events[-2] == {"type": "token", "text": "Τελική απάντηση."}
     assert len(llm.seen) == 3
+
+
+class BrokenEmbeddings(FakeLLM):
+    def embed(self, texts):
+        raise RuntimeError("429 quota exceeded")
+
+
+def test_a_failing_search_goes_back_to_the_model_instead_of_crashing():
+    store = MemoryStore()
+    toolbox = Toolbox(store, BrokenEmbeddings())
+    outcome = toolbox.run("search_documents", json.dumps({"query": "ΦΠΑ"}))
+    assert "unavailable" in json.loads(outcome.content)["error"]
+    assert outcome.sources == []

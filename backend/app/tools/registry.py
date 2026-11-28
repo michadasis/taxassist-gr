@@ -6,6 +6,7 @@ as a message with role "tool". The descriptions below are what the model reads t
 """
 
 import json
+import logging
 from dataclasses import asdict, dataclass, field
 
 from pydantic import BaseModel, Field, ValidationError
@@ -13,6 +14,8 @@ from pydantic import BaseModel, Field, ValidationError
 from app.llm import LLM
 from app.rag.store import SearchResult, VectorStore
 from app.tools.tax import VAT_RATES, calculate_income_tax, calculate_vat
+
+log = logging.getLogger("taxassist")
 
 
 # Pydantic models validate what the model sent: wrong types or missing fields become a clear error
@@ -88,8 +91,13 @@ class Toolbox:
             return ToolOutcome(json.dumps({"error": str(e)}, ensure_ascii=False))
 
     def _search(self, args: SearchArgs, offset: int) -> ToolOutcome:
-        [query_vector] = self.llm.embed([args.query])
-        results = self.store.search(query_vector, self.top_k)
+        try:
+            [query_vector] = self.llm.embed([args.query])
+            results = self.store.search(query_vector, self.top_k)
+        except Exception as e:  # provider down, quota used up, database unreachable...
+            # The chat goes on: the model learns the search failed and can say so instead of guessing
+            log.warning("search failed: %s", e)
+            return ToolOutcome(json.dumps({"error": "document search is unavailable right now; tell the user"}))
         # Numbered so the model can cite them as [1], [2]...
         payload = [{"source": offset + i + 1, "document": r.document, "text": r.content} for i, r in enumerate(results)]
         return ToolOutcome(json.dumps(payload, ensure_ascii=False), sources=results)
