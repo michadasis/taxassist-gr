@@ -17,6 +17,18 @@ OUT = Path(__file__).resolve().parent.parent / "data" / "knowledge"
 
 # file name in the download folder -> (output name, title, source URL)
 SOURCES = {
+    "n5219_2025.pdf": (
+        "kodikas-forologias-periousias-n5219-2025.txt",
+        "Κώδικας Φορολογίας Περιουσίας (ν. 5219/2025): περιουσιολόγιο, ΕΝΦΙΑ, κληρονομιές, δωρεές, γονικές παροχές, "
+        "μεταβίβαση ακινήτων. Κείμενο ΦΕΚ Α' 130/18.07.2025",
+        "https://www.aade.gr/sites/default/files/2025-07/%CE%9D5219_2025.pdf",
+    ),
+    "kede_fek190a_2022.pdf": (
+        "kodikas-eispraxis-dimosion-esodon-n4978-2022.txt",
+        "Κώδικας Είσπραξης Δημοσίων Εσόδων - ΚΕΔΕ (ν. 4978/2022): είσπραξη οφειλών, κατασχέσεις, προσαυξήσεις, "
+        "συμψηφισμός. Αρχικό κείμενο ΦΕΚ Α' 190/07.10.2022 (μπορεί να έχει τροποποιηθεί)",
+        "https://www.efka.gov.gr/sites/default/files/2023-06/%CE%A6%CE%95%CE%9A%202022Tefxos%20A00190.pdf",
+    ),
     "kfe_minfin_5264.pdf": (
         "kodikas-forologias-eisodimatos-n4172-2013.txt",
         "Κώδικας Φορολογίας Εισοδήματος (ν. 4172/2013), διοικητική κωδικοποίηση ΥΠΕΘΟΟ μέχρι τον ν. 5264/2025",
@@ -59,10 +71,21 @@ NEW_BLOCK = re.compile(r"^(Άρθρο|Αρθρο|ΑΡΘΡΟ|ΚΕΦΑΛΑΙΟ|Μ�
 DISCLAIMER = "Το κείμενο αυτό αποτελεί απλώς εργαλείο τεκμηρίωσης"
 
 
+def unreadable(line: str) -> bool:
+    """Text from a PDF font without a character map: Latin letters and symbols where Greek should be."""
+    letters = [c for c in line if c.isalpha()]
+    if len(line) < 20 or not letters:
+        return False
+    greek = sum(1 for c in letters if "Ͱ" <= c <= "Ͽ" or "ἀ" <= c <= "῿")
+    return greek / len(letters) < 0.3 and bool(re.search(r"[;=<>@\\^_`\[\]]", line))
+
+
 def clean(raw: str) -> str:
     lines = [line.strip() for line in raw.split("\n")]
     out: list[str] = []
     for line in lines:
+        if unreadable(line):  # e.g. tables printed with such fonts: see the hand-made notes for those
+            continue
         if not line or re.fullmatch(r"\d{1,4}", line):  # empty lines and page numbers
             continue
         if re.search(r"\.{5,}\s*\d{1,4}$", line) or re.fullmatch(r"[.\s\d]+", line):  # table of contents
