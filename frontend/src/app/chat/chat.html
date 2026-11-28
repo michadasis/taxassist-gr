@@ -25,7 +25,7 @@
           }
           <div class="bubble answer">
             @if (message.content) {
-              <span [innerHTML]="format(message.content)"></span>
+              <div class="answer-md" [innerHTML]="format(message.content)"></div>
             } @else if (message.streaming) {
               <span class="typing">Σκέφτομαι…</span>
             }

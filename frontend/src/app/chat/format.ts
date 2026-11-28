@@ -1,19 +1,68 @@
 /**
- * The model's answer -> safe HTML: **bold**, line breaks, and [1] citations as badges.
+ * The model's answer (a small subset of Markdown) -> safe HTML.
+ *
+ * Supported: headings (#, ##, ###), bullet lists (- or *), numbered lists, **bold**, *italic*,
+ * horizontal rules (---), and [1] citations as badges.
  *
  * The text comes from an LLM, so it is untrusted: we escape every HTML character FIRST,
  * then add only our own tags. (Angular's [innerHTML] sanitizes too; this is a second layer.)
  */
 export function formatAnswer(text: string): string {
-  const escaped = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-  return escaped
+  const lines = escapeHtml(text).split('\n');
+  const html: string[] = [];
+  let list: 'ul' | 'ol' | null = null;
+
+  const closeList = () => {
+    if (list) html.push(`</${list}>`);
+    list = null;
+  };
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    const heading = line.match(/^(#{1,4})\s+(.*)$/);
+
+    if (bullet || numbered) {
+      const kind = bullet ? 'ul' : 'ol';
+      if (list !== kind) {
+        closeList();
+        html.push(`<${kind}>`);
+        list = kind;
+      }
+      html.push(`<li>${inline((bullet ?? numbered)![1])}</li>`);
+      continue;
+    }
+    closeList();
+    if (heading) {
+      html.push(`<h4>${inline(heading[2])}</h4>`);
+    } else if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+      html.push('<hr>');
+    } else if (line.trim() === '') {
+      html.push('<br>');
+    } else {
+      html.push(`${inline(line)}<br>`);
+    }
+  }
+  closeList();
+  // No line break right before or after a block element
+  return html
+    .join('')
+    .replace(/(<br>)+(?=<(ul|ol|h4|hr))/g, '')
+    .replace(/(<\/(ul|ol|h4)>|<hr>)(<br>)+/g, '$1')
+    .replace(/(<br>)+$/, '');
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Bold, italic and citations inside one line */
+function inline(text: string): string {
+  return text
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[(\d+)\]/g, '<span class="cite">$1</span>')
-    .replace(/\n/g, '<br>');
+    .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/\[(\d+)\]/g, '<span class="cite">$1</span>');
 }
 
 const TOOL_LABELS: Record<string, string> = {

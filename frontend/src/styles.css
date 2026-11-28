@@ -66,3 +66,19 @@ input[type='text'] {
   font-size: 12px;
   text-align: center;
 }
+
+/* Markdown inside the answers: global, because [innerHTML] content gets no component styles */
+.answer-md ul,
+.answer-md ol {
+  margin: 6px 0;
+  padding-left: 22px;
+}
+.answer-md h4 {
+  margin: 8px 0 4px;
+  font-size: 15px;
+}
+.answer-md hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 10px 0;
+}
