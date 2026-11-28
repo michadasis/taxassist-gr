@@ -23,10 +23,19 @@ STOPWORDS = set(
 STEM = 6  # Greek words change their ending a lot: φορολογία, φορολογίας -> "φορολο"
 
 
-def tokenize(text: str) -> list[str]:
-    """Lowercase, no accents, final ς as σ, no stopwords, each word cut to its first letters."""
-    text = unicodedata.normalize("NFD", text.lower())
-    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn").replace("ς", "σ")
+# Accented Greek letters -> plain, and final ς -> σ. str.replace runs in C: much faster than str.translate
+# with a table or Unicode normalization over millions of characters.
+_PLAIN = list(zip("άέήίόύώϊϋΐΰς", "αεηιουωιυιυσ", strict=True))
+
+
+def tokenize(text: str, normalize: bool = False) -> list[str]:
+    """Lowercase, no accents, final ς as σ, no stopwords, each word cut to its first letters.
+
+    normalize=True also joins separate accent marks (for user input; the documents are already composed).
+    """
+    text = (unicodedata.normalize("NFC", text) if normalize else text).lower()
+    for accented, plain in _PLAIN:
+        text = text.replace(accented, plain)
     return [w[:STEM] for w in re.findall(r"\w+", text) if w not in STOPWORDS and (len(w) > 1 or w.isdigit())]
 
 
@@ -47,7 +56,7 @@ class BM25:
     def search(self, query: str, k: int) -> list[tuple[int, float]]:
         """The k best (document index, score) pairs. Documents without any query word are not returned."""
         scores: dict[int, float] = {}
-        for term in set(tokenize(query)):
+        for term in set(tokenize(query, normalize=True)):
             for i in self.postings.get(term, []):
                 tf = self.term_counts[i][term]
                 norm = tf + self.k1 * (1 - self.b + self.b * self.lengths[i] / (self.avg_length or 1))
