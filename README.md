@@ -1,0 +1,112 @@
+# TaxAssist GR
+
+An AI assistant for questions about Greek taxation. It answers from a knowledge base of documents (RAG)
+and uses tools for every calculation, so the numbers come from code and not from the model's memory.
+
+**Stack:** Angular 22 · TypeScript · Python 3.12 · FastAPI · PostgreSQL + pgvector · OpenAI-compatible LLM APIs ·
+Docker Compose · GitHub Actions
+
+![CI](https://github.com/michadasis/taxassist-gr/actions/workflows/ci.yml/badge.svg)
+
+## What it does
+
+- **Chat with streaming:** the answer appears word by word (Server-Sent Events).
+- **RAG over your documents:** upload PDF, Markdown or text files. They are split into chunks, embedded and
+  stored as vectors. The answer cites the chunks it used as `[1]`, `[2]`, shown under the message.
+- **Tool calling agent:** the model decides when to search the documents, calculate income tax with the
+  progressive scale (2025 and 2026 scales) or calculate VAT. The UI shows each tool call and its arguments.
+- **Runs without an API key:** a fake model (`LLM_PROVIDER=fake`) makes the whole flow work offline, which is
+  also what the tests use.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Angular app<br/>chat · documents"] -- "POST /api/chat (SSE)" --> API["FastAPI"]
+    UI -- "/api/documents" --> API
+    API --> Agent["Agent loop"]
+    Agent <--> LLM["LLM API<br/>(OpenAI / Azure OpenAI / Gemini / Ollama)"]
+    Agent --> Tools["Tools<br/>search · income tax · VAT"]
+    Tools --> Store[("PostgreSQL + pgvector<br/>or in-memory store")]
+    API -- "upload: chunk + embed" --> Store
+```
+
+1. **Indexing (on upload):** file → text (`pypdf` for PDFs) → overlapping chunks → embeddings → vector store.
+2. **Answering (on a question):** the agent sends the conversation and the tool descriptions to the model.
+   If the model asks for a tool, the backend validates the arguments with Pydantic, runs the Python function,
+   sends the result back, and loops until the model answers (at most `MAX_AGENT_STEPS` steps).
+
+| Path | What it is |
+| --- | --- |
+| `backend/app/main.py` | FastAPI routes, startup, dependency wiring |
+| `backend/app/agent.py` | The tool-calling loop and the system prompt |
+| `backend/app/llm.py` | The only code that talks to the LLM provider (streaming, tool call assembly, embeddings) |
+| `backend/app/tools/` | Tax calculations (pure functions) and the tool schemas |
+| `backend/app/rag/` | Chunking, ingestion, and the two vector stores |
+| `frontend/src/app/chat/` | Chat page, SSE reader, safe formatting of the answer |
+| `frontend/src/app/documents/` | Upload, list and delete documents |
+
+## Decisions
+
+- **No LangChain.** The agent loop is ~60 lines, written out so every step can be read and tested.
+  LangChain or LangGraph would make sense with many tools, branching workflows or persisted agent state.
+- **OpenAI-compatible API instead of one vendor's SDK.** OpenAI, Azure OpenAI (v1 endpoint), Gemini, Groq and
+  Ollama all accept the same requests, so changing provider is configuration only.
+- **Tools for arithmetic.** LLMs make arithmetic mistakes and invent rates. Tax maths lives in tested pure
+  functions; the model only decides when to call them and explains the result.
+- **A `VectorStore` Protocol with two implementations.** In-memory for development and tests, pgvector for
+  persistence. The rest of the code does not know which one it uses.
+- **Exact vector search.** With thousands of chunks, comparing against all of them is fast enough. An HNSW
+  index (`CREATE INDEX ... USING hnsw`) is the next step for much larger collections.
+- **Stateless chat API.** The frontend sends the conversation with each request, so any backend instance can
+  serve it.
+- **Untrusted text stays data.** The model's answer is HTML-escaped before rendering, and the system prompt
+  tells the model to ignore instructions found inside documents (prompt injection).
+
+## Run it
+
+### Quick start (no Docker, no API key)
+
+```bash
+# Backend
+cd backend
+python -m venv .venv
+.venv/Scripts/activate        # Windows (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload # http://localhost:8000/docs
+
+# Frontend, in a second terminal
+cd frontend
+npm install
+npm start                     # http://localhost:4200
+```
+
+It starts with the fake model and the in-memory store, and loads the demo notes in `backend/data/knowledge`.
+To use a real model, copy `.env.example` to `backend/.env` and fill in a provider (a free Gemini key works).
+
+### Everything in Docker
+
+```bash
+cp .env.example .env          # optional: without it the fake model is used
+docker compose up --build     # http://localhost:8080
+```
+
+## Tests
+
+```bash
+cd backend && pytest          # tax maths, chunking, vector search, agent loop, API
+cd frontend && npx ng test    # SSE parsing, answer formatting, app shell
+```
+
+CI runs both, a PostgreSQL + pgvector integration test, linting with ruff, and the Docker build.
+
+## Limits
+
+- The tax notes in `backend/data/knowledge` are demo material written for this project, not official sources.
+- The income tax tool applies only the scale: no employee tax reduction, no special rates for young people or
+  families. Verify any figure with AADE or an accountant.
+- No authentication: this is a demo, not a multi-user service.
+
+## License
+
+MIT
