@@ -59,3 +59,35 @@ def test_vat_inside_gross_amount_is_not_24_percent_of_it():
 def test_unknown_vat_rate():
     with pytest.raises(ValueError):
         calculate_vat(10, "luxury")
+
+
+# Lower rates of art. 15 par. 1 b-e ΚΦΕ (tax year 2026), on an income of 25,000
+@pytest.mark.parametrize(
+    "children,age,expected",
+    [
+        (1, None, 900 + 1_800 + 1_200),  # 9%, 18%, 24%
+        (2, None, 900 + 1_600 + 1_100),  # 9%, 16%, 22%
+        (3, None, 900 + 900 + 1_000),  # 9%, 9%, 20%
+        (4, None, 0 + 0 + 900),  # 0%, 0%, 18%
+        (5, None, 0 + 0 + 800),  # 0%, 0%, 16%
+        (0, 24, 0 + 0 + 1_300),  # up to 25: 0% up to 20,000
+        (0, 28, 900 + 900 + 1_300),  # 26 to 30: 9% up to 20,000
+        (1, 28, 900 + 900 + 1_200),  # the lower rate wins
+    ],
+)
+def test_lower_rates_2026(children, age, expected):
+    assert calculate_income_tax(25_000, 2026, children, age).total_tax == expected
+
+
+def test_lower_rates_are_not_applied_before_2026():
+    result = calculate_income_tax(25_000, 2025, children=2)
+    assert result.total_tax == 4_500.0
+    assert result.notes
+
+
+def test_scale_table_for_2026():
+    from app.tools.tax import income_tax_scale
+
+    table = income_tax_scale(2026)
+    assert [b["rate"] for b in table["brackets"]] == [0.09, 0.20, 0.26, 0.34, 0.39, 0.44]
+    assert table["brackets"][-1] == {"from": 60_000, "to": None, "rate": 0.44}

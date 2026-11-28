@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     knowledge_dir: str = str(Path(__file__).resolve().parent.parent / "data" / "knowledge")
     chunk_size: int = 2000  # characters per chunk: law articles are long, and fewer chunks = fewer API calls
     chunk_overlap: int = 250
-    top_k: int = 5  # how many chunks a search returns
+    top_k: int = 8  # how many chunks a search returns
     # Embeddings computed ahead of time by scripts/build_index.py, loaded instead of embedding the folder
     index_dir: str = str(Path(__file__).resolve().parent.parent / "data" / "index")
     max_agent_steps: int = 5  # safety limit for the tool-calling loop

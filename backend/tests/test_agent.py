@@ -100,9 +100,20 @@ class BrokenEmbeddings(FakeLLM):
         raise RuntimeError("429 quota exceeded")
 
 
-def test_a_failing_search_goes_back_to_the_model_instead_of_crashing():
+def test_without_embeddings_the_search_falls_back_to_keywords():
     store = MemoryStore()
-    toolbox = Toolbox(store, BrokenEmbeddings())
-    outcome = toolbox.run("search_documents", json.dumps({"query": "ΦΠΑ"}))
+    texts = ["Ο κανονικός συντελεστής ΦΠΑ είναι 24%.", "Η δήλωση Ε1 υποβάλλεται στο myAADE."]
+    store.add_document("docs.md", texts, FakeLLM().embed(texts))
+    outcome = Toolbox(store, BrokenEmbeddings()).run("search_documents", json.dumps({"query": "συντελεστής ΦΠΑ"}))
+    assert json.loads(outcome.content)[0]["text"] == texts[0]
+
+
+class BrokenStore(MemoryStore):
+    def keyword_search(self, query, k):
+        raise RuntimeError("database down")
+
+
+def test_when_every_search_fails_the_model_is_told_instead_of_crashing():
+    outcome = Toolbox(BrokenStore(), BrokenEmbeddings()).run("search_documents", json.dumps({"query": "ΦΠΑ"}))
     assert "unavailable" in json.loads(outcome.content)["error"]
     assert outcome.sources == []

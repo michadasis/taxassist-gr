@@ -75,6 +75,7 @@ function inline(text: string): string {
 const TOOL_LABELS: Record<string, string> = {
   search_documents: 'Αναζήτηση στα έγγραφα',
   calculate_income_tax: 'Υπολογισμός φόρου εισοδήματος',
+  get_income_tax_scale: 'Κλίμακα φόρου εισοδήματος',
   calculate_vat: 'Υπολογισμός ΦΠΑ',
 };
 
