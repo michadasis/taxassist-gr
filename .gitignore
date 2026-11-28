@@ -15,3 +15,7 @@ frontend/.angular/
 
 .vercel
 .env*
+
+# Embedding cache of scripts/build_index.py (large, rebuildable)
+backend/data/index/embed-cache.jsonl
+backend/data/build_index.log

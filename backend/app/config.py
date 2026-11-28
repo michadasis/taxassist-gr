@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     chat_model: str = "gpt-4o-mini"
     embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: int | None = None  # shorter vectors if the model supports it (e.g. 768); None = default
 
     # "memory" = a list in RAM (quick start), "postgres" = PostgreSQL with pgvector (Docker)
     vector_store: str = "memory"
@@ -27,9 +28,11 @@ class Settings(BaseSettings):
 
     # Loaded at startup when the store is empty. Found next to the code, wherever the app is started from.
     knowledge_dir: str = str(Path(__file__).resolve().parent.parent / "data" / "knowledge")
-    chunk_size: int = 800  # characters per chunk
-    chunk_overlap: int = 150
-    top_k: int = 4  # how many chunks a search returns
+    chunk_size: int = 2000  # characters per chunk: law articles are long, and fewer chunks = fewer API calls
+    chunk_overlap: int = 250
+    top_k: int = 5  # how many chunks a search returns
+    # Embeddings computed ahead of time by scripts/build_index.py, loaded instead of embedding the folder
+    index_dir: str = str(Path(__file__).resolve().parent.parent / "data" / "index")
     max_agent_steps: int = 5  # safety limit for the tool-calling loop
     cors_origins: list[str] = ["http://localhost:4200"]
 

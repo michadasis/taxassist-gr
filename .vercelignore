@@ -8,3 +8,5 @@ frontend/.angular
 .env
 .env.local
 .vercel
+backend/data/index/embed-cache.jsonl
+backend/data/build_index.log

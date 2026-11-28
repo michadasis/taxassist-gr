@@ -8,7 +8,7 @@ so a sentence that falls on a border still appears whole in at least one of them
 import re
 
 
-def split_text(text: str, chunk_size: int = 800, overlap: int = 150) -> list[str]:
+def split_text(text: str, chunk_size: int = 2000, overlap: int = 250) -> list[str]:
     """Chunks of at most about chunk_size characters, cut at paragraph or sentence borders when possible."""
     if overlap >= chunk_size:
         raise ValueError("overlap must be smaller than chunk_size")

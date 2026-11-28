@@ -58,12 +58,14 @@ class OpenAICompatibleLLM:
         self.client = OpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url, timeout=60, max_retries=2)
         self.chat_model = settings.chat_model
         self.embedding_model = settings.embedding_model
+        self.embedding_dimensions = settings.embedding_dimensions
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
         for start in range(0, len(texts), 64):  # providers limit how many texts fit in one request
             batch = texts[start : start + 64]
-            response = self.client.embeddings.create(model=self.embedding_model, input=batch)
+            extra = {"dimensions": self.embedding_dimensions} if self.embedding_dimensions else {}
+            response = self.client.embeddings.create(model=self.embedding_model, input=batch, **extra)
             vectors.extend(item.embedding for item in response.data)
         return vectors
 
