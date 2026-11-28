@@ -1,0 +1,28 @@
+"""Integration test against a real PostgreSQL with pgvector. Runs in CI (see ci.yml); skipped locally
+unless TEST_DATABASE_URL points at a database, e.g. the one from docker compose."""
+
+import os
+
+import pytest
+
+from app.llm_fake import FakeLLM
+
+URL = os.environ.get("TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
+
+
+def test_add_search_and_delete_in_postgres():
+    from app.rag.store import PgVectorStore
+
+    llm = FakeLLM()
+    store = PgVectorStore(URL)
+    chunks = ["Ο κανονικός συντελεστής ΦΠΑ είναι 24%", "Η δήλωση Ε1 υποβάλλεται στο myAADE"]
+    doc = store.add_document("test.md", chunks, llm.embed(chunks))
+    try:
+        [query] = llm.embed(["συντελεστής ΦΠΑ"])
+        best = store.search(query, k=1)[0]
+        assert best.content == chunks[0]
+        assert 0 < best.score <= 1
+        assert any(d.id == doc.id and d.chunks == 2 for d in store.list_documents())
+    finally:
+        assert store.delete_document(doc.id)
