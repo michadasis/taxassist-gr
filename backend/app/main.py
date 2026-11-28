@@ -19,7 +19,7 @@ from app.agent import Agent
 from app.config import Settings, get_settings
 from app.llm import LLM, create_llm
 from app.rag.index import load_index
-from app.rag.ingest import SUPPORTED, ingest, ingest_folder
+from app.rag.ingest import SUPPORTED, add_unembedded, ingest, ingest_folder
 from app.rag.store import MemoryStore, PgVectorStore, VectorStore
 from app.ratelimit import RateLimiter
 from app.schemas import ChatRequest, DocumentOut, HealthOut
@@ -63,11 +63,16 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
                 folder = Path(settings.knowledge_dir)
                 if s.store.count_chunks() == 0:
                     # A prebuilt index is instant; embedding the folder costs time and API calls
-                    added = load_index(
+                    loaded = load_index(
                         Path(settings.index_dir), s.store, settings.embedding_model, settings.embedding_dimensions
                     )
-                    if added:
-                        log.info("loaded %d documents from the prebuilt index", added)
+                    if loaded:
+                        log.info("loaded %d documents from the prebuilt index", len(loaded))
+                        if folder.is_dir():  # documents newer than the index: keyword search until embedded
+                            extra = add_unembedded(
+                                folder, s.store, set(loaded), settings.chunk_size, settings.chunk_overlap
+                            )
+                            log.info("added %d documents without embeddings", extra)
                     elif folder.is_dir():
                         added = ingest_folder(folder, s.store, s.llm, settings.chunk_size, settings.chunk_overlap)
                         log.info("embedded %d documents from %s", added, folder)

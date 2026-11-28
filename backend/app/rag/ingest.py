@@ -55,3 +55,19 @@ def ingest_folder(folder: Path, store: VectorStore, llm: LLM, chunk_size: int, o
             ingest(path.name, path.read_bytes(), store, llm, chunk_size, overlap)
             count += 1
     return count
+
+
+def add_unembedded(folder: Path, store: VectorStore, skip: set[str], chunk_size: int, overlap: int) -> int:
+    """Adds the folder's documents that are not in skip WITHOUT embeddings: found by keyword search only.
+
+    For documents added to the folder after the prebuilt index was built. No API call is made, so the
+    server starts fast and they are searchable at once; scripts/build_index.py embeds them later.
+    """
+    count = 0
+    for path in sorted(folder.glob("*")):
+        if path.suffix.lower() in SUPPORTED and path.name not in skip:
+            chunks = split_text(extract_text(path.name, path.read_bytes()), chunk_size, overlap)
+            if chunks:
+                store.add_document(path.name, chunks, [None] * len(chunks))
+                count += 1
+    return count

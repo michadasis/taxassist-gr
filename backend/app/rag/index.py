@@ -36,7 +36,11 @@ def normalize(v: list[float]) -> list[float]:
 def build_index(
     folder: Path, out: Path, llm: LLM, model: str, dimensions: int | None, chunk_size: int, overlap: int
 ) -> int:
-    """Chunks and embeds every supported file in folder, writes the index to out. Returns the chunk count."""
+    """Chunks and embeds every supported file in folder, writes the index to out. Returns the chunk count.
+
+    A document whose embedding fails (e.g. the API's daily limit) is left out of the index; the server
+    still finds it by keyword search, and the next run (with a cache, see scripts/build_index.py) adds it.
+    """
     documents = []
     vectors = array("f")
     dims = None
@@ -48,7 +52,12 @@ def build_index(
         if not chunks:
             continue
         log.info("embedding %s (%d chunks)", path.name, len(chunks))
-        for emb in llm.embed(embedding_inputs(path.name, text, chunks)):
+        try:
+            embeddings = llm.embed(embedding_inputs(path.name, text, chunks))
+        except Exception as e:
+            log.warning("skipping %s for now: %s", path.name, e)
+            continue
+        for emb in embeddings:
             dims = dims or len(emb)
             vectors.extend(normalize(emb))
         documents.append({"name": path.name, "chunks": chunks})
@@ -68,11 +77,11 @@ def build_index(
     return sum(len(d["chunks"]) for d in documents)
 
 
-def load_index(out: Path, store: VectorStore, model: str, dimensions: int | None) -> int:
-    """Loads a prebuilt index into the store. Returns how many documents, or 0 if there is no usable index."""
+def load_index(out: Path, store: VectorStore, model: str, dimensions: int | None) -> list[str]:
+    """Loads a prebuilt index into the store. Returns the loaded document names ([] if no usable index)."""
     meta_path, vec_path = out / META, out / VECTORS
     if not meta_path.exists() or not vec_path.exists():
-        return 0
+        return []
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     if meta["embedding_model"] != model or meta["requested_dimensions"] != dimensions:
         log.info(
@@ -82,7 +91,7 @@ def load_index(out: Path, store: VectorStore, model: str, dimensions: int | None
             model,
             dimensions,
         )
-        return 0
+        return []
     vectors = array("f")
     vectors.frombytes(vec_path.read_bytes())
     dims = meta["dimensions"]
@@ -92,4 +101,4 @@ def load_index(out: Path, store: VectorStore, model: str, dimensions: int | None
         embeddings = [vectors[(row + i) * dims : (row + i + 1) * dims].tolist() for i in range(n)]
         store.add_document(doc["name"], doc["chunks"], embeddings)
         row += n
-    return len(meta["documents"])
+    return [doc["name"] for doc in meta["documents"]]

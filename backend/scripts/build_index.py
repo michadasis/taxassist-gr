@@ -1,6 +1,6 @@
 """Builds data/index from data/knowledge with the embedding model configured in .env.
 
-    python scripts/build_index.py
+    python scripts/build_index.py [--budget 700]
 
 Run it again whenever the documents, the chunk settings or the embedding model change.
 Free API tiers allow only so many requests per minute (and per day), so every embedding is also saved
@@ -23,11 +23,20 @@ from app.rag.index import build_index  # noqa: E402
 log = logging.getLogger("build_index")
 
 
-class CachedPatientLLM:
-    """Embeds through the real model, but skips texts already in the cache and waits on rate limits."""
+class BudgetExceeded(RuntimeError):
+    pass
 
-    def __init__(self, llm, cache_file: Path, model: str, dimensions: int | None):
+
+class CachedPatientLLM:
+    """Embeds through the real model, but skips texts already in the cache and waits on rate limits.
+
+    budget: how many NEW embeddings this run may request. The free Gemini tier allows 1,000 a day per model,
+    and the live site needs some of them for questions, so a run never takes them all.
+    """
+
+    def __init__(self, llm, cache_file: Path, model: str, dimensions: int | None, budget: int):
         self.llm = llm
+        self.budget = budget
         self.cache_file = cache_file
         self.prefix = f"{model}|{dimensions}|"
         self.cache: dict[str, list[float]] = {}
@@ -42,6 +51,9 @@ class CachedPatientLLM:
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         missing = [t for t in dict.fromkeys(texts) if self.key(t) not in self.cache]
+        if len(missing) > self.budget:
+            raise BudgetExceeded(f"needs {len(missing)} new embeddings, {self.budget} left in this run's budget")
+        self.budget -= len(missing)
         for start in range(0, len(missing), 64):
             batch = missing[start : start + 64]
             for attempt in range(10):
@@ -70,7 +82,9 @@ def main():
     started = time.time()
     index_dir = Path(s.index_dir)
     index_dir.mkdir(parents=True, exist_ok=True)
-    llm = CachedPatientLLM(create_llm(s), index_dir / "embed-cache.jsonl", s.embedding_model, s.embedding_dimensions)
+    budget = int(sys.argv[sys.argv.index("--budget") + 1]) if "--budget" in sys.argv else 700
+    cache = index_dir / "embed-cache.jsonl"
+    llm = CachedPatientLLM(create_llm(s), cache, s.embedding_model, s.embedding_dimensions, budget)
     count = build_index(
         Path(s.knowledge_dir),
         index_dir,
