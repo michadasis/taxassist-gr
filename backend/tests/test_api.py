@@ -7,10 +7,22 @@ from app.config import Settings
 from app.main import create_app
 
 
+def isolated_settings(tmp_path, **overrides) -> Settings:
+    """Settings that ignore the developer's .env and any prebuilt index: tests must not depend on the machine."""
+    return Settings(
+        _env_file=None,
+        llm_provider="fake",
+        vector_store="memory",
+        knowledge_dir=str(tmp_path),
+        index_dir=str(tmp_path / "no-index"),
+        **overrides,
+    )
+
+
 @pytest.fixture
 def client(tmp_path):
     (tmp_path / "fpa.md").write_text("# ΦΠΑ\n\nΟ κανονικός συντελεστής ΦΠΑ είναι 24%.", encoding="utf-8")
-    settings = Settings(llm_provider="fake", vector_store="memory", knowledge_dir=str(tmp_path))
+    settings = isolated_settings(tmp_path)
     with TestClient(create_app(settings)) as c:  # "with" runs the startup (lifespan)
         yield c
 
@@ -60,9 +72,7 @@ def test_upload_rejects_unsupported_files(client):
 @pytest.fixture
 def demo_client(tmp_path):
     (tmp_path / "fpa.md").write_text("Ο ΦΠΑ είναι 24%.", encoding="utf-8")
-    settings = Settings(
-        llm_provider="fake", vector_store="memory", knowledge_dir=str(tmp_path), read_only=True, chat_rate_limit=2
-    )
+    settings = isolated_settings(tmp_path, read_only=True, chat_rate_limit=2)
     with TestClient(create_app(settings)) as c:
         yield c
 
