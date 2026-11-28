@@ -8,10 +8,22 @@
           μνήμης.
         </p>
         <div class="examples">
-          @for (example of examples; track example) {
+          @for (example of examples(); track example) {
             <button type="button" (click)="send(example)">{{ example }}</button>
+          } @empty {
+            @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+              <div class="placeholder" aria-hidden="true"></div>
+            }
           }
         </div>
+        <button
+          type="button"
+          class="more secondary"
+          (click)="loadExamples()"
+          [disabled]="!examples().length"
+        >
+          Άλλες ερωτήσεις
+        </button>
       </div>
     }
 

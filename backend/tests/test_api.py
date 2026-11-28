@@ -88,3 +88,8 @@ def test_read_only_demo_refuses_changes(demo_client):
 def test_chat_rate_limit(demo_client):
     body = {"messages": [{"role": "user", "content": "ΦΠΑ;"}]}
     assert [demo_client.post("/api/chat", json=body).status_code for _ in range(3)] == [200, 200, 429]
+
+
+def test_suggestions_endpoint(client):
+    questions = client.get("/api/suggestions").json()["questions"]
+    assert len(questions) == 4 and all(isinstance(q, str) and q for q in questions)

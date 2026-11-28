@@ -23,6 +23,7 @@ from app.rag.ingest import SUPPORTED, add_unembedded, ingest, ingest_folder
 from app.rag.store import MemoryStore, PgVectorStore, VectorStore
 from app.ratelimit import RateLimiter
 from app.schemas import ChatRequest, DocumentOut, HealthOut
+from app.suggestions import Suggestions
 from app.tools.registry import Toolbox
 
 log = logging.getLogger("taxassist")
@@ -37,13 +38,14 @@ class Services:
     llm: LLM
     store: VectorStore
     agent: Agent
+    suggestions: Suggestions
 
 
 def build_services(settings: Settings) -> Services:
     llm = create_llm(settings)
     store: VectorStore = PgVectorStore(settings.database_url) if settings.vector_store == "postgres" else MemoryStore()
     agent = Agent(llm, Toolbox(store, llm, settings.top_k), settings.max_agent_steps)
-    return Services(settings, llm, store, agent)
+    return Services(settings, llm, store, agent, Suggestions(store, llm))
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
@@ -112,6 +114,11 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             chunks=s.store.count_chunks(),
             read_only=s.settings.read_only,
         )
+
+    @app.get("/api/suggestions")
+    def suggestions(s: Services = Depends(get_services)):
+        """Example questions for the home screen, different on every call"""
+        return {"questions": s.suggestions.get(4)}
 
     @app.post("/api/chat")
     def chat(body: ChatRequest, request: Request, s: Services = Depends(get_services)):

@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
 
 import { ChatEvent, ChatMessage } from '../models';
 import { readSse } from './sse';
@@ -18,6 +19,13 @@ export class HttpStatusError extends Error {
  */
 @Injectable({ providedIn: 'root' })
 export class ChatService {
+  private readonly http = inject(HttpClient);
+
+  /** Example questions for the home screen, different on every call */
+  suggestions(): Observable<string[]> {
+    return this.http.get<{ questions: string[] }>('/api/suggestions').pipe(map((r) => r.questions));
+  }
+
   stream(messages: ChatMessage[]): Observable<ChatEvent> {
     return new Observable<ChatEvent>((subscriber) => {
       const controller = new AbortController();

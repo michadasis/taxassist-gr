@@ -126,3 +126,19 @@
   text-align: center;
   margin: 4px 0 12px;
 }
+.placeholder {
+  height: 64px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.more {
+  margin-top: 14px;
+  font-weight: 500;
+}
