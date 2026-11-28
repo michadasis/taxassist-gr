@@ -1,5 +1,13 @@
 import { DecimalPipe, JsonPipe } from '@angular/common';
-import { Component, ElementRef, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import { ChatEvent, UiMessage } from '../models';
@@ -39,10 +47,18 @@ export class Chat implements OnDestroy {
     if (!question || this.busy()) return;
 
     // Only role + content go to the server; the whole conversation each time (the server is stateless)
-    const history = [...this.messages(), { role: 'user' as const, content: question, tools: [], sources: [] }];
-    const payload = history.map(({ role, content }) => ({ role, content })).filter((m) => m.content);
+    const history = [
+      ...this.messages(),
+      { role: 'user' as const, content: question, tools: [], sources: [] },
+    ];
+    const payload = history
+      .map(({ role, content }) => ({ role, content }))
+      .filter((m) => m.content);
 
-    this.messages.set([...history, { role: 'assistant', content: '', tools: [], sources: [], streaming: true }]);
+    this.messages.set([
+      ...history,
+      { role: 'assistant', content: '', tools: [], sources: [], streaming: true },
+    ]);
     this.draft.set('');
     this.busy.set(true);
     this.scrollDown();
@@ -76,7 +92,10 @@ export class Chat implements OnDestroy {
         this.scrollDown();
         break;
       case 'tool_call':
-        this.updateLast((m) => ({ ...m, tools: [...m.tools, { name: event.name, arguments: event.arguments }] }));
+        this.updateLast((m) => ({
+          ...m,
+          tools: [...m.tools, { name: event.name, arguments: event.arguments }],
+        }));
         break;
       case 'sources':
         this.updateLast((m) => ({ ...m, sources: event.sources }));

@@ -40,7 +40,10 @@ export class Documents implements OnInit {
     this.api.upload(file).subscribe({
       next: (doc) => {
         this.documents.update((list) => [...list, doc]);
-        this.message.set({ text: `Το «${doc.name}» προστέθηκε (${doc.chunks} κομμάτια).`, ok: true });
+        this.message.set({
+          text: `Το «${doc.name}» προστέθηκε (${doc.chunks} κομμάτια).`,
+          ok: true,
+        });
       },
       error: (err: HttpErrorResponse) => {
         this.message.set({ text: err.error?.detail ?? 'Το ανέβασμα απέτυχε.', ok: false });

@@ -7,11 +7,17 @@
 
   @if (readOnly()) {
     <p class="notice">
-      Αυτό είναι το δημόσιο demo, οπότε τα έγγραφα δεν αλλάζουν. Τρέξε την εφαρμογή τοπικά για να ανεβάσεις τα δικά σου.
+      Αυτό είναι το δημόσιο demo, οπότε τα έγγραφα δεν αλλάζουν. Τρέξε την εφαρμογή τοπικά για να
+      ανεβάσεις τα δικά σου.
     </p>
   } @else {
     <label class="upload" [class.disabled]="uploading()">
-      <input type="file" accept=".pdf,.md,.txt" (change)="onFile($event)" [disabled]="uploading()" />
+      <input
+        type="file"
+        accept=".pdf,.md,.txt"
+        (change)="onFile($event)"
+        [disabled]="uploading()"
+      />
       {{ uploading() ? 'Ανεβαίνει…' : 'Ανέβασε έγγραφο' }}
     </label>
   }
@@ -22,7 +28,12 @@
 
   <table>
     <thead>
-      <tr><th>Έγγραφο</th><th>Κομμάτια</th><th>Προστέθηκε</th><th></th></tr>
+      <tr>
+        <th>Έγγραφο</th>
+        <th>Κομμάτια</th>
+        <th>Προστέθηκε</th>
+        <th></th>
+      </tr>
     </thead>
     <tbody>
       @for (doc of documents(); track doc.id) {
@@ -37,7 +48,9 @@
           </td>
         </tr>
       } @empty {
-        <tr><td colspan="4" class="hint">Δεν υπάρχουν έγγραφα ακόμα.</td></tr>
+        <tr>
+          <td colspan="4" class="hint">Δεν υπάρχουν έγγραφα ακόμα.</td>
+        </tr>
       }
     </tbody>
   </table>

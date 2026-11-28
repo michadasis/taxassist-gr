@@ -3,7 +3,10 @@
     @if (messages().length === 0) {
       <div class="empty">
         <h2>Ρώτα κάτι για τη φορολογία</h2>
-        <p>Απαντάω από τα έγγραφα της βάσης γνώσης και κάνω τους υπολογισμούς με εργαλεία, όχι από μνήμης.</p>
+        <p>
+          Απαντάω από τα έγγραφα της βάσης γνώσης και κάνω τους υπολογισμούς με εργαλεία, όχι από
+          μνήμης.
+        </p>
         <div class="examples">
           @for (example of examples; track example) {
             <button type="button" (click)="send(example)">{{ example }}</button>

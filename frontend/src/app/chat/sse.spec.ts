@@ -19,7 +19,9 @@ async function collect(stream: ReadableStream<Uint8Array>) {
 
 describe('readSse', () => {
   it('reads several events from one piece', async () => {
-    const events = await collect(streamOf('data: {"type":"token","text":"Γεια"}\n\ndata: {"type":"done"}\n\n'));
+    const events = await collect(
+      streamOf('data: {"type":"token","text":"Γεια"}\n\ndata: {"type":"done"}\n\n'),
+    );
     expect(events).toEqual([{ type: 'token', text: 'Γεια' }, { type: 'done' }]);
   });
 
