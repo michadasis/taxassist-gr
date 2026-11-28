@@ -55,3 +55,26 @@ def test_upload_list_and_delete_a_document(client):
 def test_upload_rejects_unsupported_files(client):
     r = client.post("/api/documents", files={"file": ("virus.exe", b"MZ", "application/octet-stream")})
     assert r.status_code == 400
+
+
+@pytest.fixture
+def demo_client(tmp_path):
+    (tmp_path / "fpa.md").write_text("Ο ΦΠΑ είναι 24%.", encoding="utf-8")
+    settings = Settings(
+        llm_provider="fake", vector_store="memory", knowledge_dir=str(tmp_path), read_only=True, chat_rate_limit=2
+    )
+    with TestClient(create_app(settings)) as c:
+        yield c
+
+
+def test_read_only_demo_refuses_changes(demo_client):
+    assert demo_client.get("/api/health").json()["read_only"] is True
+    r = demo_client.post("/api/documents", files={"file": ("a.txt", b"x", "text/plain")})
+    assert r.status_code == 403
+    assert demo_client.delete("/api/documents/1").status_code == 403
+    assert len(demo_client.get("/api/documents").json()) == 1
+
+
+def test_chat_rate_limit(demo_client):
+    body = {"messages": [{"role": "user", "content": "ΦΠΑ;"}]}
+    assert [demo_client.post("/api/chat", json=body).status_code for _ in range(3)] == [200, 200, 429]

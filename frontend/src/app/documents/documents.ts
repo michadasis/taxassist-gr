@@ -16,9 +16,11 @@ export class Documents implements OnInit {
 
   readonly documents = signal<DocumentInfo[]>([]);
   readonly uploading = signal(false);
+  readonly readOnly = signal(false);
   readonly message = signal<{ text: string; ok: boolean } | null>(null);
 
   ngOnInit(): void {
+    this.api.health().subscribe({ next: (h) => this.readOnly.set(h.read_only) });
     this.load();
   }
 

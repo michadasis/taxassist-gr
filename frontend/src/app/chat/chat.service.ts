@@ -4,6 +4,12 @@ import { Observable } from 'rxjs';
 import { ChatEvent, ChatMessage } from '../models';
 import { readSse } from './sse';
 
+export class HttpStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
 /**
  * Sends the conversation to the backend and streams back the agent's events.
  *
@@ -25,7 +31,7 @@ export class ChatService {
             signal: controller.signal,
           });
           if (!response.ok || !response.body) {
-            throw new Error(`HTTP ${response.status}`);
+            throw new HttpStatusError(response.status);
           }
           for await (const event of readSse(response.body)) {
             subscriber.next(event);

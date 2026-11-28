@@ -3,7 +3,7 @@ import { Component, ElementRef, OnDestroy, computed, inject, signal, viewChild }
 import { Subscription } from 'rxjs';
 
 import { ChatEvent, UiMessage } from '../models';
-import { ChatService } from './chat.service';
+import { ChatService, HttpStatusError } from './chat.service';
 import { formatAnswer, toolLabel } from './format';
 
 @Component({
@@ -49,7 +49,12 @@ export class Chat implements OnDestroy {
 
     this.subscription = this.chat.stream(payload).subscribe({
       next: (event) => this.apply(event),
-      error: () => this.finish('Δεν ήταν δυνατή η σύνδεση με τον server.'),
+      error: (err) =>
+        this.finish(
+          err instanceof HttpStatusError && err.status === 429
+            ? 'Πολλές ερωτήσεις σε λίγο χρόνο. Δοκίμασε ξανά σε ένα λεπτό.'
+            : 'Δεν ήταν δυνατή η σύνδεση με τον server.',
+        ),
       complete: () => this.finish(),
     });
   }

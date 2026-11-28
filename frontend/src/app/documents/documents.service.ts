@@ -9,6 +9,11 @@ import { DocumentInfo } from '../models';
 export class DocumentsService {
   private readonly http = inject(HttpClient);
 
+  /** read_only = public demo: the server refuses uploads and deletes */
+  health(): Observable<{ read_only: boolean }> {
+    return this.http.get<{ read_only: boolean }>('/api/health');
+  }
+
   list(): Observable<DocumentInfo[]> {
     return this.http.get<DocumentInfo[]>('/api/documents');
   }

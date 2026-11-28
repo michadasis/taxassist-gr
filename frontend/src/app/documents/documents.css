@@ -44,3 +44,8 @@ th {
   color: var(--muted);
   font-weight: 600;
 }
+.notice {
+  border-left: 3px solid var(--accent);
+  padding: 8px 14px;
+  background: var(--surface);
+}

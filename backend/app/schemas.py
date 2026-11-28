@@ -32,3 +32,4 @@ class HealthOut(BaseModel):
     llm_provider: str
     vector_store: str
     chunks: int
+    read_only: bool
