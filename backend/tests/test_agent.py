@@ -1,0 +1,81 @@
+"""The agent loop with a scripted model: we decide exactly what the "model" says at every step."""
+
+import json
+
+from app.agent import Agent
+from app.llm import TextDelta, ToolCall, ToolCalls
+from app.llm_fake import FakeLLM
+from app.rag.store import MemoryStore
+from app.tools.registry import Toolbox
+
+
+class ScriptedLLM(FakeLLM):
+    """Plays back a list of turns (each turn is a list of events) and records what it was sent."""
+
+    def __init__(self, turns):
+        self.turns = list(turns)
+        self.seen: list[list[dict]] = []
+
+    def stream_chat(self, messages, tools):
+        self.seen.append([dict(m) for m in messages])
+        yield from self.turns.pop(0)
+
+
+def make_agent(llm, max_steps=5):
+    store = MemoryStore()
+    texts = ["Ο κανονικός συντελεστής ΦΠΑ είναι 24%."]
+    store.add_document("fpa.md", texts, llm.embed(texts))
+    return Agent(llm, Toolbox(store, llm), max_steps)
+
+
+def test_plain_answer_without_tools():
+    llm = ScriptedLLM([[TextDelta("Γεια "), TextDelta("σου")]])
+    events = list(make_agent(llm).run([{"role": "user", "content": "γεια"}]))
+    assert [e["type"] for e in events] == ["token", "token", "done"]
+
+
+def test_tool_call_then_answer():
+    llm = ScriptedLLM(
+        [
+            [ToolCalls([ToolCall("c1", "calculate_income_tax", json.dumps({"income": 25000}))])],
+            [TextDelta("Ο φόρος είναι 4.200 €.")],
+        ]
+    )
+    events = list(make_agent(llm).run([{"role": "user", "content": "φόρος για 25000;"}]))
+    assert events[0] == {"type": "tool_call", "name": "calculate_income_tax", "arguments": {"income": 25000}}
+    assert events[-1] == {"type": "done"}
+    # The second model call saw the assistant's tool request and the tool's result
+    second = llm.seen[1]
+    assert second[-2]["role"] == "assistant" and second[-2]["tool_calls"][0]["id"] == "c1"
+    assert second[-1]["role"] == "tool" and json.loads(second[-1]["content"])["total_tax"] == 4200.0
+
+
+def test_search_sends_sources_to_the_frontend():
+    llm = ScriptedLLM(
+        [
+            [ToolCalls([ToolCall("c1", "search_documents", json.dumps({"query": "ΦΠΑ"}))])],
+            [TextDelta("Είναι 24% [1].")],
+        ]
+    )
+    events = list(make_agent(llm).run([{"role": "user", "content": "Πόσος είναι ο ΦΠΑ;"}]))
+    sources = next(e for e in events if e["type"] == "sources")["sources"]
+    assert sources[0]["n"] == 1 and sources[0]["document"] == "fpa.md"
+
+
+def test_bad_tool_arguments_go_back_to_the_model_as_an_error():
+    llm = ScriptedLLM(
+        [
+            [ToolCalls([ToolCall("c1", "calculate_income_tax", json.dumps({"income": -5}))])],
+            [TextDelta("Το εισόδημα δεν μπορεί να είναι αρνητικό.")],
+        ]
+    )
+    list(make_agent(llm).run([{"role": "user", "content": "φόρος για -5"}]))
+    assert "error" in json.loads(llm.seen[1][-1]["content"])
+
+
+def test_step_limit_forces_a_final_answer():
+    endless = [ToolCalls([ToolCall(f"c{i}", "search_documents", json.dumps({"query": "ΦΠΑ"}))]) for i in range(2)]
+    llm = ScriptedLLM([[endless[0]], [endless[1]], [TextDelta("Τελική απάντηση.")]])
+    events = list(make_agent(llm, max_steps=2).run([{"role": "user", "content": "ΦΠΑ;"}]))
+    assert events[-2] == {"type": "token", "text": "Τελική απάντηση."}
+    assert len(llm.seen) == 3
