@@ -24,5 +24,9 @@ def test_add_search_and_delete_in_postgres():
         assert best.content == chunks[0]
         assert 0 < best.score <= 1
         assert any(d.id == doc.id and d.chunks == 2 for d in store.list_documents())
+        # Full-text search with the Greek stemmer: another form of the word still matches
+        hits = store.keyword_search("συντελεστές", k=5)
+        assert any(h.content == chunks[0] for h in hits)
+        assert store.keyword_search("και του", k=5) == []  # only stopwords: no query
     finally:
         assert store.delete_document(doc.id)

@@ -4,12 +4,16 @@ Two implementations with the same methods (the VectorStore Protocol):
 - MemoryStore: a Python list. Starts instantly, forgets everything on restart. For development and tests.
 - PgVectorStore: PostgreSQL with the pgvector extension. Persistent, and the search runs inside the database.
 The rest of the app only knows the Protocol, so switching is one setting (VECTOR_STORE).
+Both also do keyword search, for hybrid search (see keyword.py).
 """
 
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
+
+from app.rag.keyword import BM25, STOPWORDS, tokenize
 
 
 @dataclass
@@ -25,12 +29,13 @@ class SearchResult:
     document: str
     position: int  # which chunk of the document (0 = first)
     content: str
-    score: float  # cosine similarity: 1 = same direction, 0 = unrelated
+    score: float  # cosine similarity (1 = same direction, 0 = unrelated) or keyword score
 
 
 class VectorStore(Protocol):
     def add_document(self, name: str, chunks: list[str], embeddings: list[list[float]]) -> DocumentInfo: ...
     def search(self, embedding: list[float], k: int) -> list[SearchResult]: ...
+    def keyword_search(self, query: str, k: int) -> list[SearchResult]: ...
     def list_documents(self) -> list[DocumentInfo]: ...
     def delete_document(self, doc_id: int) -> bool: ...
     def count_chunks(self) -> int: ...
@@ -48,7 +53,7 @@ class _StoredChunk:
     doc_id: int
     position: int
     content: str
-    embedding: list[float]
+    embedding: list[float] | None  # None: not embedded yet, found only by keyword search
 
 
 @dataclass
@@ -56,20 +61,31 @@ class MemoryStore:
     _docs: dict[int, DocumentInfo] = field(default_factory=dict)
     _chunks: list[_StoredChunk] = field(default_factory=list)
     _next_id: int = 1
+    _bm25: BM25 | None = None  # built on the first keyword search, dropped when the chunks change
 
-    def add_document(self, name: str, chunks: list[str], embeddings: list[list[float]]) -> DocumentInfo:
+    def add_document(self, name: str, chunks: list[str], embeddings: list[list[float] | None]) -> DocumentInfo:
         doc = DocumentInfo(id=self._next_id, name=name, chunks=len(chunks), created_at=datetime.now(UTC))
         self._next_id += 1
         self._docs[doc.id] = doc
         for i, (text, emb) in enumerate(zip(chunks, embeddings, strict=True)):
             self._chunks.append(_StoredChunk(doc.id, i, text, emb))
+        self._bm25 = None
         return doc
 
     def search(self, embedding: list[float], k: int) -> list[SearchResult]:
         # Exact search: compare the question with every chunk. Fine for thousands of chunks.
-        scored = [(cosine_similarity(embedding, c.embedding), c) for c in self._chunks]
+        scored = [(cosine_similarity(embedding, c.embedding), c) for c in self._chunks if c.embedding]
         scored.sort(key=lambda pair: pair[0], reverse=True)
         return [SearchResult(self._docs[c.doc_id].name, c.position, c.content, round(s, 4)) for s, c in scored[:k]]
+
+    def keyword_search(self, query: str, k: int) -> list[SearchResult]:
+        if self._bm25 is None:
+            self._bm25 = BM25([c.content for c in self._chunks])
+        hits = self._bm25.search(query, k)
+        return [self._result(self._chunks[i], s) for i, s in hits]
+
+    def _result(self, c: _StoredChunk, score: float) -> SearchResult:
+        return SearchResult(self._docs[c.doc_id].name, c.position, c.content, round(score, 4))
 
     def list_documents(self) -> list[DocumentInfo]:
         return sorted(self._docs.values(), key=lambda d: d.id)
@@ -79,6 +95,7 @@ class MemoryStore:
             return False
         del self._docs[doc_id]
         self._chunks = [c for c in self._chunks if c.doc_id != doc_id]
+        self._bm25 = None
         return True
 
     def count_chunks(self) -> int:
@@ -100,6 +117,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding   vector NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chunks_document_idx ON chunks(document_id);
+CREATE INDEX IF NOT EXISTS chunks_text_idx ON chunks USING gin (to_tsvector('greek', content));
 """
 
 
@@ -150,6 +168,24 @@ class PgVectorStore:
                 LIMIT %(k)s
                 """,
                 {"q": np.array(embedding), "k": k},
+            ).fetchall()
+        return [SearchResult(name, pos, content, round(float(score), 4)) for name, pos, content, score in rows]
+
+    def keyword_search(self, query: str, k: int) -> list[SearchResult]:
+        """PostgreSQL's own full-text search, with its Greek stemmer: any of the query's words may match"""
+        words = [w for w in re.findall(r"\w+", query.lower()) if w not in STOPWORDS and tokenize(w)]
+        if not words:
+            return []
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT d.name, c.position, c.content, ts_rank(to_tsvector('greek', c.content), q) AS score
+                FROM chunks c JOIN documents d ON d.id = c.document_id, to_tsquery('greek', %(q)s) q
+                WHERE to_tsvector('greek', c.content) @@ q
+                ORDER BY score DESC
+                LIMIT %(k)s
+                """,
+                {"q": " | ".join(words), "k": k},
             ).fetchall()
         return [SearchResult(name, pos, content, round(float(score), 4)) for name, pos, content, score in rows]
 
