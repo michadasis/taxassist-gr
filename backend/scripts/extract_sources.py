@@ -17,6 +17,11 @@ OUT = Path(__file__).resolve().parent.parent / "data" / "knowledge"
 
 # file name in the download folder -> (output name, title, source URL)
 SOURCES = {
+    "kfe_minfin_5264.pdf": (
+        "kodikas-forologias-eisodimatos-n4172-2013.txt",
+        "Κώδικας Φορολογίας Εισοδήματος (ν. 4172/2013), διοικητική κωδικοποίηση ΥΠΕΘΟΟ μέχρι τον ν. 5264/2025",
+        "https://minfin.gov.gr/wp-content/uploads/2026/04/ΚΩΔΙΚΟΠΟΙΗΣΗ-ΤΟΥ-ΚΩΔΙΚΑ-ΦΟΡΟΛΟΓΙΑΣ-ΕΙΣΟΔΗΜΑΤΟΣ-ΜΕΧΡΙ-ΤΟ-Ν-5264-2025.pdf",
+    ),
     "n.5144_2024.pdf": (
         "kodikas-fpa-n5144-2024.txt",
         "Κώδικας Φόρου Προστιθέμενης Αξίας (ν. 5144/2024), ενοποιημένο κείμενο ΑΑΔΕ, Απρίλιος 2026",
