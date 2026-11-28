@@ -4,15 +4,17 @@ That way the same code runs on a laptop, in Docker and in the cloud: only the en
 """
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # The .env can sit next to the backend or at the root of the repo (where docker compose reads it)
+    model_config = SettingsConfigDict(env_file=("../.env", ".env"), env_file_encoding="utf-8", extra="ignore")
 
-    # "openai" = any OpenAI-compatible API (OpenAI, Azure OpenAI, Gemini, Groq, Ollama...)
-    # "fake"   = no network at all: for tests and for trying the app without an API key
+    # Any OpenAI-compatible API: "openai", "azure", "gemini", "groq", "ollama" (all use the same client)
+    # "fake" = no network at all: for tests and for trying the app without an API key
     llm_provider: str = "fake"
     llm_base_url: str | None = None  # e.g. https://generativelanguage.googleapis.com/v1beta/openai/
     llm_api_key: str | None = None
@@ -23,12 +25,17 @@ class Settings(BaseSettings):
     vector_store: str = "memory"
     database_url: str = "postgresql://taxassist:taxassist@localhost:5432/taxassist"
 
-    knowledge_dir: str = "data/knowledge"  # loaded at startup when the store is empty
+    # Loaded at startup when the store is empty. Found next to the code, wherever the app is started from.
+    knowledge_dir: str = str(Path(__file__).resolve().parent.parent / "data" / "knowledge")
     chunk_size: int = 800  # characters per chunk
     chunk_overlap: int = 150
     top_k: int = 4  # how many chunks a search returns
     max_agent_steps: int = 5  # safety limit for the tool-calling loop
     cors_origins: list[str] = ["http://localhost:4200"]
+
+    # For a public demo: no uploads or deletes, and a limit on chat requests per client per minute (0 = none)
+    read_only: bool = False
+    chat_rate_limit: int = 0
 
 
 @lru_cache

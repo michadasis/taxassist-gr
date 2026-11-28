@@ -10,7 +10,7 @@ a fake model and nothing calls the network.
 
 import uuid
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.config import Settings
@@ -30,6 +30,9 @@ class ToolCall:
     id: str
     name: str
     arguments: str
+    # Provider-specific fields that must be sent back unchanged with the call. Gemini, for example,
+    # adds a "thought_signature" and rejects the next request if it is missing.
+    extra: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -51,7 +54,8 @@ class OpenAICompatibleLLM:
     def __init__(self, settings: Settings):
         from openai import OpenAI
 
-        self.client = OpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url)
+        # A slow or failing provider should fail the request in reasonable time, not hang it
+        self.client = OpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url, timeout=60, max_retries=2)
         self.chat_model = settings.chat_model
         self.embedding_model = settings.embedding_model
 
@@ -83,7 +87,8 @@ class OpenAICompatibleLLM:
                 yield TextDelta(delta.content)
             for tc in delta.tool_calls or []:
                 index = tc.index if tc.index is not None else len(pending)
-                slot = pending.setdefault(index, {"id": "", "name": "", "arguments": ""})
+                slot = pending.setdefault(index, {"id": "", "name": "", "arguments": "", "extra": {}})
+                slot["extra"].update(tc.model_extra or {})  # fields the SDK doesn't know, e.g. extra_content
                 if tc.id:
                     slot["id"] = tc.id
                 if tc.function and tc.function.name:
@@ -94,18 +99,26 @@ class OpenAICompatibleLLM:
             yield ToolCalls(
                 [
                     ToolCall(
-                        id=s["id"] or f"call_{uuid.uuid4().hex[:8]}", name=s["name"], arguments=s["arguments"] or "{}"
+                        id=s["id"] or f"call_{uuid.uuid4().hex[:8]}",
+                        name=s["name"],
+                        arguments=s["arguments"] or "{}",
+                        extra=s["extra"],
                     )
                     for _, s in sorted(pending.items())
                 ]
             )
 
 
+OPENAI_COMPATIBLE = {"openai", "azure", "gemini", "groq", "ollama"}
+
+
 def create_llm(settings: Settings) -> LLM:
-    if settings.llm_provider == "openai":
+    provider = settings.llm_provider.lower()
+    if provider in OPENAI_COMPATIBLE:
         return OpenAICompatibleLLM(settings)
-    if settings.llm_provider == "fake":
+    if provider == "fake":
         from app.llm_fake import FakeLLM
 
         return FakeLLM()
-    raise ValueError(f"unknown LLM_PROVIDER '{settings.llm_provider}' (use 'openai' or 'fake')")
+    known = sorted(OPENAI_COMPATIBLE)
+    raise ValueError(f"unknown LLM_PROVIDER '{settings.llm_provider}', use one of {known} or 'fake'")
