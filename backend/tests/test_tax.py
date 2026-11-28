@@ -1,6 +1,6 @@
 import pytest
 
-from app.tools.tax import calculate_income_tax, calculate_vat
+from app.tools.tax import calculate_income_tax, calculate_inheritance_tax, calculate_vat
 
 
 def test_income_in_first_bracket_pays_nine_percent():
@@ -91,3 +91,47 @@ def test_scale_table_for_2026():
     table = income_tax_scale(2026)
     assert [b["rate"] for b in table["brackets"]] == [0.09, 0.20, 0.26, 0.34, 0.39, 0.44]
     assert table["brackets"][-1] == {"from": 60_000, "to": None, "rate": 0.44}
+
+
+# Inheritance scales of art. 79 ν. 5219/2025: the "total tax" column of the official tables
+@pytest.mark.parametrize(
+    "value,category,expected",
+    [
+        (150_000, "A", 0),
+        (300_000, "A", 1_500),
+        (600_000, "A", 16_500),
+        (700_000, "A", 26_500),  # + 100,000 x 10%
+        (100_000, "B", 3_500),
+        (300_000, "B", 23_500),
+        (72_000, "C", 13_200),
+        (267_000, "C", 71_700),
+        (50_000, "Γ", 8_800),  # Greek letter works too: 44,000 x 20%
+    ],
+)
+def test_inheritance_scales(value, category, expected):
+    assert calculate_inheritance_tax(value, category).total_tax == expected
+
+
+def test_parental_benefit_is_tax_free_up_to_800000():
+    assert calculate_inheritance_tax(500_000, "A", "parental").total_tax == 0
+    assert calculate_inheritance_tax(900_000, "A", "parental").total_tax == 10_000
+
+
+def test_cash_gift_rates():
+    assert calculate_inheritance_tax(10_000, "B", "cash_gift").total_tax == 2_000
+    assert calculate_inheritance_tax(10_000, "C", "cash_gift").total_tax == 4_000
+
+
+def test_parental_benefit_only_for_category_a():
+    with pytest.raises(ValueError):
+        calculate_inheritance_tax(10_000, "B", "parental")
+
+
+@pytest.mark.parametrize(
+    "relationship,category",
+    [("child", "A"), ("parent", "A"), ("grandchild", "A"), ("uncle_aunt", "B"), ("sibling", "B"), ("cousin", "C")],
+)
+def test_category_comes_from_the_relationship(relationship, category):
+    from app.tools.tax import category_of
+
+    assert category_of(relationship) == category

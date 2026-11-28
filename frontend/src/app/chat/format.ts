@@ -77,6 +77,7 @@ const TOOL_LABELS: Record<string, string> = {
   calculate_income_tax: 'Υπολογισμός φόρου εισοδήματος',
   get_income_tax_scale: 'Κλίμακα φόρου εισοδήματος',
   calculate_vat: 'Υπολογισμός ΦΠΑ',
+  calculate_inheritance_tax: 'Υπολογισμός φόρου κληρονομιάς / δωρεάς',
 };
 
 export function toolLabel(name: string): string {

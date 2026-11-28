@@ -8,13 +8,21 @@ as a message with role "tool". The descriptions below are what the model reads t
 import json
 import logging
 from dataclasses import asdict, dataclass, field
+from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from app.llm import LLM
 from app.rag.keyword import reciprocal_rank_fusion
 from app.rag.store import SearchResult, VectorStore
-from app.tools.tax import VAT_RATES, calculate_income_tax, calculate_vat, income_tax_scale
+from app.tools.tax import (
+    VAT_RATES,
+    calculate_income_tax,
+    calculate_inheritance_tax,
+    calculate_vat,
+    category_of,
+    income_tax_scale,
+)
 
 log = logging.getLogger("taxassist")
 
@@ -35,6 +43,34 @@ class ScaleArgs(BaseModel):
     year: int = Field(default=2026, description="Tax year: 2025 or 2026")
     children: int = Field(default=0, ge=0, le=20, description="Number of dependent children")
     age: int | None = Field(default=None, ge=15, le=120, description="Age of the taxpayer, if known")
+
+
+class InheritanceArgs(BaseModel):
+    value: float = Field(ge=0, description="Taxable value received, in euros")
+    relationship: Literal[
+        "spouse",
+        "civil_partner",
+        "child",
+        "grandchild",
+        "parent",
+        "great_grandchild",
+        "grandparent",
+        "sibling",
+        "nephew_niece",
+        "uncle_aunt",
+        "step_parent",
+        "step_child",
+        "child_in_law",
+        "parent_in_law",
+        "cousin",
+        "other_relative",
+        "unrelated",
+    ] = Field(description="What the RECEIVER is to the deceased or giver: e.g. the deceased's uncle_aunt, child...")
+    kind: str = Field(
+        default="inheritance",
+        description="inheritance; gift; parental (parental benefit or gift to category A, 800,000 tax-free); "
+        "cash_gift (cash gift, separate rate)",
+    )
 
 
 class VatArgs(BaseModel):
@@ -71,6 +107,12 @@ TOOL_DEFINITIONS = [
         "children and young people. Use it when asked which rates or which scale apply.",
         ScaleArgs,
     ),
+    _schema(
+        "calculate_inheritance_tax",
+        "Calculate Greek inheritance, gift or parental benefit tax with the official scales of the Property Tax "
+        "Code (ν. 5219/2025, art. 78, 79, 98). Use it for any amount of such tax.",
+        InheritanceArgs,
+    ),
     _schema("calculate_vat", "Calculate Greek VAT (ΦΠΑ) for an amount: net, VAT and gross.", VatArgs),
 ]
 
@@ -87,15 +129,16 @@ class Toolbox:
         self.llm = llm
         self.top_k = top_k
 
-    def run(self, name: str, raw_arguments: str, source_offset: int = 0) -> ToolOutcome:
+    def run(self, name: str, raw_arguments: str, known: list[SearchResult] | None = None) -> ToolOutcome:
         """Never raises: errors go back to the model as text, so it can fix its call or explain.
 
-        source_offset: how many sources the conversation already has, so citation numbers keep counting.
+        known: the sources the conversation already has. A chunk found again keeps its number [n];
+        new chunks are appended to it and get the next numbers.
         """
         try:
             args = json.loads(raw_arguments or "{}")
             if name == "search_documents":
-                return self._search(SearchArgs(**args), source_offset)
+                return self._search(SearchArgs(**args), known if known is not None else [])
             if name == "calculate_income_tax":
                 a = IncomeTaxArgs(**args)
                 result = calculate_income_tax(a.income, a.year, a.children, a.age)
@@ -103,6 +146,11 @@ class Toolbox:
             if name == "get_income_tax_scale":
                 a = ScaleArgs(**args)
                 return ToolOutcome(json.dumps(income_tax_scale(a.year, a.children, a.age), ensure_ascii=False))
+            if name == "calculate_inheritance_tax":
+                a = InheritanceArgs(**args)
+                # The category of art. 78 is decided by code, not by the model: it is a legal rule
+                result = calculate_inheritance_tax(a.value, category_of(a.relationship), a.kind)
+                return ToolOutcome(json.dumps(asdict(result), ensure_ascii=False))
             if name == "calculate_vat":
                 a = VatArgs(**args)
                 return ToolOutcome(json.dumps(asdict(calculate_vat(a.amount, a.rate_name, a.includes_vat))))
@@ -110,7 +158,7 @@ class Toolbox:
         except (json.JSONDecodeError, ValidationError, ValueError) as e:
             return ToolOutcome(json.dumps({"error": str(e)}, ensure_ascii=False))
 
-    def _search(self, args: SearchArgs, offset: int) -> ToolOutcome:
+    def _search(self, args: SearchArgs, known: list[SearchResult]) -> ToolOutcome:
         """Hybrid search: meaning (embeddings) + exact words (BM25), merged by rank.
 
         If the embedding API fails (provider down, daily quota used up), keyword search still answers.
@@ -130,6 +178,13 @@ class Toolbox:
             # The chat goes on: the model learns the search failed and can say so instead of guessing
             return ToolOutcome(json.dumps({"error": "document search is unavailable right now; tell the user"}))
         results = reciprocal_rank_fusion(rankings, key=lambda r: (r.document, r.position), k=self.top_k)
-        # Numbered so the model can cite them as [1], [2]...
-        payload = [{"source": offset + i + 1, "document": r.document, "text": r.content} for i, r in enumerate(results)]
-        return ToolOutcome(json.dumps(payload, ensure_ascii=False), sources=results)
+        # Numbered so the model can cite them as [1], [2]...; a chunk already found keeps its number
+        numbers = {(s.document, s.position): i + 1 for i, s in enumerate(known)}
+        new = [r for r in results if (r.document, r.position) not in numbers]
+        for r in new:
+            known.append(r)
+            numbers[(r.document, r.position)] = len(known)
+        payload = [
+            {"source": numbers[(r.document, r.position)], "document": r.document, "text": r.content} for r in results
+        ]
+        return ToolOutcome(json.dumps(payload, ensure_ascii=False), sources=new)

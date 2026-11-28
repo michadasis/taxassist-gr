@@ -139,3 +139,104 @@ def calculate_vat(amount: float, rate_name: str = "standard", includes_vat: bool
         net = amount
         gross = amount * (1 + rate)
     return VatResult(net=round(net, 2), vat=round(gross - net, 2), gross=round(gross, 2), rate=rate)
+
+
+# Inheritance scales of art. 79 par. 1 of the Property Tax Code (ν. 5219/2025, ΦΕΚ Α' 130/2025, p. 3263),
+# per category of art. 78: (width of the bracket, rate). None = the rest.
+INHERITANCE_SCALES: dict[str, list[tuple[float | None, float]]] = {
+    "A": [(150_000, 0.0), (150_000, 0.01), (300_000, 0.05), (None, 0.10)],
+    "B": [(30_000, 0.0), (70_000, 0.05), (200_000, 0.10), (None, 0.20)],
+    "C": [(6_000, 0.0), (66_000, 0.20), (195_000, 0.30), (None, 0.40)],
+}
+CASH_GIFT_RATES = {"A": 0.10, "B": 0.20, "C": 0.40}  # art. 98 par. 2
+
+# Category of art. 78 by relationship of the heir (or receiver) to the deceased (or giver)
+RELATIONSHIP_CATEGORY = {
+    "spouse": "A",
+    "civil_partner": "A",
+    "child": "A",
+    "grandchild": "A",
+    "parent": "A",
+    "great_grandchild": "B",
+    "grandparent": "B",
+    "sibling": "B",
+    "nephew_niece": "B",
+    "uncle_aunt": "B",
+    "step_parent": "B",
+    "step_child": "B",
+    "child_in_law": "B",
+    "parent_in_law": "B",
+    "cousin": "C",
+    "other_relative": "C",
+    "unrelated": "C",
+}
+PARENTAL_TAX_FREE = 800_000  # art. 98 par. 1: gifts and parental benefits to category A
+
+
+@dataclass
+class TransferTaxResult:
+    value: float
+    category: str
+    kind: str
+    total_tax: float
+    brackets: list[BracketLine]
+    notes: list[str] = field(default_factory=list)
+
+
+def category_of(relationship: str) -> str:
+    if relationship not in RELATIONSHIP_CATEGORY:
+        raise ValueError(f"unknown relationship '{relationship}'; use one of {sorted(RELATIONSHIP_CATEGORY)}")
+    return RELATIONSHIP_CATEGORY[relationship]
+
+
+def calculate_inheritance_tax(value: float, category: str = "A", kind: str = "inheritance") -> TransferTaxResult:
+    """Tax on an inheritance, gift or parental benefit (ν. 5219/2025, art. 78, 79 and 98).
+
+    kind: "inheritance"; "gift" (scale of art. 79); "parental" (parental benefit or gift to category A:
+    10% above 800,000); "cash_gift" (cash gift outside par. 1: 10% / 20% / 40% by category).
+    Not included: earlier gifts that are added up, the 10% reduction for disability of 67% or more,
+    exemptions (e.g. first home) and foreign tax credits.
+    """
+    category = category.upper().replace("Α", "A").replace("Β", "B").replace("Γ", "C")
+    if category not in INHERITANCE_SCALES:
+        raise ValueError("category must be A, B or C (art. 78)")
+    if value < 0:
+        raise ValueError("value cannot be negative")
+    if kind not in ("inheritance", "gift", "parental", "cash_gift"):
+        raise ValueError("kind must be inheritance, gift, parental or cash_gift")
+
+    if kind == "parental" or (kind == "cash_gift" and category == "A"):
+        if category != "A":
+            raise ValueError("the 800,000 tax-free amount is for category A only; use kind='gift'")
+        taxed = max(0.0, value - PARENTAL_TAX_FREE)
+        tax = round(taxed * 0.10, 2)
+        lines = [BracketLine(0, PARENTAL_TAX_FREE, 0.0, min(value, PARENTAL_TAX_FREE), 0.0)]
+        if taxed:
+            lines.append(BracketLine(PARENTAL_TAX_FREE, None, 0.10, round(taxed, 2), tax))
+        return TransferTaxResult(value, category, kind, tax, lines, ["art. 98 par. 1: 10% above 800,000"])
+    if kind == "cash_gift":
+        rate = CASH_GIFT_RATES[category]
+        tax = round(value * rate, 2)
+        return TransferTaxResult(
+            value,
+            category,
+            kind,
+            tax,
+            [BracketLine(0, None, rate, value, tax)],
+            ["art. 98 par. 2: cash gift taxed separately, no tax-free amount"],
+        )
+
+    lines: list[BracketLine] = []
+    total, start = 0.0, 0.0
+    for width, rate in INHERITANCE_SCALES[category]:
+        end = None if width is None else start + width
+        top = value if end is None else min(value, end)
+        if top <= start:
+            break
+        tax = round((top - start) * rate, 2)
+        lines.append(BracketLine(start, end, rate, round(top - start, 2), tax))
+        total += tax
+        if end is None:
+            break
+        start = end
+    return TransferTaxResult(value, category, kind, round(total, 2), lines, ["scale of art. 79 par. 1"])
