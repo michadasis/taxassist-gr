@@ -5,6 +5,7 @@ Run it with:  uvicorn app.main:app --reload     (then open http://localhost:8000
 
 import json
 import logging
+import threading
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from app.config import Settings, get_settings
 from app.llm import LLM, create_llm
 from app.rag.ingest import SUPPORTED, ingest, ingest_folder
 from app.rag.store import MemoryStore, PgVectorStore, VectorStore
+from app.ratelimit import RateLimiter
 from app.schemas import ChatRequest, DocumentOut, HealthOut
 from app.tools.registry import Toolbox
 
@@ -45,16 +47,28 @@ def build_services(settings: Settings) -> Services:
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
     settings = settings or get_settings()
+    lock = threading.Lock()
+
+    def ensure_services(app: FastAPI) -> Services:
+        """Builds the services and loads the knowledge folder, once per process.
+
+        Called at startup, and again by every request in case the platform skipped the startup event
+        (serverless platforms like Vercel start the app on the first request). The lock stops two
+        simultaneous first requests from loading the documents twice.
+        """
+        with lock:
+            if getattr(app.state, "services", None) is None:
+                s = services or build_services(settings)
+                folder = Path(settings.knowledge_dir)
+                if s.store.count_chunks() == 0 and folder.is_dir():
+                    added = ingest_folder(folder, s.store, s.llm, settings.chunk_size, settings.chunk_overlap)
+                    log.info("loaded %d documents from %s", added, folder)
+                app.state.services = s
+            return app.state.services
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # Runs once when the server starts (before the first request)
-        app.state.services = services or build_services(settings)
-        s = app.state.services
-        folder = Path(settings.knowledge_dir)
-        if s.store.count_chunks() == 0 and folder.is_dir():
-            added = ingest_folder(folder, s.store, s.llm, settings.chunk_size, settings.chunk_overlap)
-            log.info("loaded %d documents from %s", added, folder)
+        ensure_services(app)  # runs once when the server starts, before the first request
         yield  # the server runs while we are "inside" the yield
 
     app = FastAPI(title="TaxAssist GR", version="1.0.0", lifespan=lifespan)
@@ -62,7 +76,19 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
 
     def get_services(request: Request) -> Services:
-        return request.app.state.services
+        return ensure_services(request.app)
+
+    limiter = RateLimiter(settings.chat_rate_limit)
+
+    def client_ip(request: Request) -> str:
+        # Behind a proxy (Vercel, nginx) the real address is the first one in X-Forwarded-For
+        forwarded = request.headers.get("x-forwarded-for", "")
+        return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+
+    def writable(s: Services = Depends(get_services)) -> Services:
+        if s.settings.read_only:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Read-only demo: run the app locally to change documents")
+        return s
 
     @app.get("/api/health", response_model=HealthOut)
     def health(s: Services = Depends(get_services)):
@@ -71,10 +97,13 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             llm_provider=s.settings.llm_provider,
             vector_store=s.settings.vector_store,
             chunks=s.store.count_chunks(),
+            read_only=s.settings.read_only,
         )
 
     @app.post("/api/chat")
-    def chat(body: ChatRequest, s: Services = Depends(get_services)):
+    def chat(body: ChatRequest, request: Request, s: Services = Depends(get_services)):
+        if not limiter.allow(client_ip(request)):
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many questions, try again in a minute")
         history = [m.model_dump() for m in body.messages]
 
         def events() -> Iterator[str]:
@@ -95,7 +124,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         return [DocumentOut(**vars(d)) for d in s.store.list_documents()]
 
     @app.post("/api/documents", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
-    def upload_document(file: UploadFile, s: Services = Depends(get_services)):
+    def upload_document(file: UploadFile, s: Services = Depends(writable)):
         name = file.filename or "document"
         if Path(name).suffix.lower() not in SUPPORTED:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Supported files: {', '.join(sorted(SUPPORTED))}")
@@ -109,7 +138,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         return DocumentOut(**vars(doc))
 
     @app.delete("/api/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
-    def delete_document(doc_id: int, s: Services = Depends(get_services)):
+    def delete_document(doc_id: int, s: Services = Depends(writable)):
         if not s.store.delete_document(doc_id):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found")
 
