@@ -1,0 +1,57 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+
+
+@pytest.fixture
+def client(tmp_path):
+    (tmp_path / "fpa.md").write_text("# ΦΠΑ\n\nΟ κανονικός συντελεστής ΦΠΑ είναι 24%.", encoding="utf-8")
+    settings = Settings(llm_provider="fake", vector_store="memory", knowledge_dir=str(tmp_path))
+    with TestClient(create_app(settings)) as c:  # "with" runs the startup (lifespan)
+        yield c
+
+
+def sse_events(response) -> list[dict]:
+    return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+
+
+def test_health_reports_the_loaded_knowledge(client):
+    body = client.get("/api/health").json()
+    assert body["status"] == "ok"
+    assert body["chunks"] == 1
+
+
+def test_chat_streams_tool_call_tokens_and_done(client):
+    question = "Πόσος φόρος για 25.000 € το 2026;"
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "content": question}]})
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/event-stream")
+    events = sse_events(r)
+    assert events[0]["type"] == "tool_call" and events[0]["name"] == "calculate_income_tax"
+    answer = "".join(e["text"] for e in events if e["type"] == "token")
+    assert "4,200.00" in answer
+    assert events[-1]["type"] == "done"
+
+
+def test_chat_rejects_an_empty_conversation(client):
+    assert client.post("/api/chat", json={"messages": []}).status_code == 422
+
+
+def test_upload_list_and_delete_a_document(client):
+    file = ("notes.txt", "Η προθεσμία είναι τον Ιούλιο.".encode(), "text/plain")
+    r = client.post("/api/documents", files={"file": file})
+    assert r.status_code == 201
+    doc = r.json()
+    assert doc["name"] == "notes.txt" and doc["chunks"] == 1
+    assert len(client.get("/api/documents").json()) == 2
+    assert client.delete(f"/api/documents/{doc['id']}").status_code == 204
+    assert client.delete(f"/api/documents/{doc['id']}").status_code == 404
+
+
+def test_upload_rejects_unsupported_files(client):
+    r = client.post("/api/documents", files={"file": ("virus.exe", b"MZ", "application/octet-stream")})
+    assert r.status_code == 400

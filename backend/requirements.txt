@@ -1,0 +1,9 @@
+fastapi~=0.165
+uvicorn[standard]~=0.55
+pydantic-settings~=2.16
+python-multipart~=0.0.34
+openai~=3.60
+pypdf~=7.2
+psycopg[binary]~=3.3
+pgvector~=0.5
+numpy~=2.5
