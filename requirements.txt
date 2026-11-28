@@ -1,0 +1,7 @@
+# Python packages for the Vercel function (api/index.py). The demo uses the in-memory store,
+# so the PostgreSQL drivers of backend/requirements.txt are not needed there.
+fastapi~=0.165
+pydantic-settings~=2.16
+python-multipart~=0.0.34
+openai~=3.60
+pypdf~=7.2

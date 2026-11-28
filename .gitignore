@@ -12,3 +12,6 @@ frontend/.angular/
 
 # Secrets
 .env
+
+.vercel
+.env*

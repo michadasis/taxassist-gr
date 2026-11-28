@@ -8,6 +8,8 @@ Docker Compose · GitHub Actions
 
 ![CI](https://github.com/michadasis/taxassist-gr/actions/workflows/ci.yml/badge.svg)
 
+**Live demo: [taxassist-gr.vercel.app](https://taxassist-gr.vercel.app)** (Gemini Flash-Lite, read-only knowledge base)
+
 ## What it does
 
 - **Chat with streaming:** the answer appears word by word (Server-Sent Events).
@@ -60,6 +62,9 @@ flowchart LR
   index (`CREATE INDEX ... USING hnsw`) is the next step for much larger collections.
 - **Stateless chat API.** The frontend sends the conversation with each request, so any backend instance can
   serve it.
+- **Provider fields are passed back untouched.** Gemini's thinking models attach a `thought_signature` to
+  every tool call and reject the next request without it. The client keeps any extra fields of a tool call
+  and sends them back as they came, so the agent loop stays provider-agnostic.
 - **Untrusted text stays data.** The model's answer is HTML-escaped before rendering, and the system prompt
   tells the model to ignore instructions found inside documents (prompt injection).
 
@@ -90,6 +95,16 @@ To use a real model, copy `.env.example` to `backend/.env` and fill in a provide
 cp .env.example .env          # optional: without it the fake model is used
 docker compose up --build     # http://localhost:8080
 ```
+
+### Deploy (Vercel)
+
+The repo deploys to Vercel as one project: the Angular build is served as static files and
+`api/index.py` runs the FastAPI app as a Python function for every `/api/*` request (`vercel.json`).
+Set the `LLM_*`, `CHAT_MODEL` and `EMBEDDING_MODEL` variables in the project, then `vercel deploy --prod`.
+
+The public demo runs with `READ_ONLY=true` (no uploads or deletes, so nobody can wipe the knowledge base)
+and `CHAT_RATE_LIMIT=10` (questions per client per minute, to protect the API key). It uses the in-memory
+store, loaded from `backend/data/knowledge` when a function instance starts.
 
 ## Tests
 
