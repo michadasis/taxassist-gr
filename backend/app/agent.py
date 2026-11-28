@@ -61,7 +61,12 @@ class Agent:
                     "role": "assistant",
                     "content": text or None,
                     "tool_calls": [
-                        {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}}
+                        {
+                            "id": c.id,
+                            "type": "function",
+                            "function": {"name": c.name, "arguments": c.arguments},
+                            **c.extra,
+                        }
                         for c in calls
                     ],
                 }

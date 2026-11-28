@@ -50,6 +50,20 @@ def test_tool_call_then_answer():
     assert second[-1]["role"] == "tool" and json.loads(second[-1]["content"])["total_tax"] == 4200.0
 
 
+def test_provider_fields_of_a_tool_call_are_sent_back():
+    # Gemini rejects the follow-up request if the thought_signature of its tool call is missing
+    signature = {"extra_content": {"google": {"thought_signature": "abc"}}}
+    llm = ScriptedLLM(
+        [
+            [ToolCalls([ToolCall("c1", "calculate_vat", json.dumps({"amount": 100}), extra=signature)])],
+            [TextDelta("124 €")],
+        ]
+    )
+    list(make_agent(llm).run([{"role": "user", "content": "ΦΠΑ για 100"}]))
+    sent_call = llm.seen[1][-2]["tool_calls"][0]
+    assert sent_call["extra_content"] == signature["extra_content"]
+
+
 def test_search_sends_sources_to_the_frontend():
     llm = ScriptedLLM(
         [
