@@ -37,6 +37,11 @@ class IncomeTaxArgs(BaseModel):
     year: int = Field(default=2026, description="Tax year: 2025 or 2026")
     children: int = Field(default=0, ge=0, le=20, description="Number of dependent children (lower rates from 2026)")
     age: int | None = Field(default=None, ge=15, le=120, description="Age of the taxpayer, if known")
+    income_type: Literal["wages", "pension", "agriculture", "business"] = Field(
+        default="wages",
+        description="wages (salary), pension, agriculture (professional farmer) or business (freelancer, "
+        "self-employed). Decides the tax reduction of art. 16; ask or say which you assumed.",
+    )
 
 
 class ScaleArgs(BaseModel):
@@ -97,7 +102,8 @@ TOOL_DEFINITIONS = [
     _schema(
         "calculate_income_tax",
         "Calculate Greek income tax with the progressive scale (wages, pensions, business and agricultural "
-        "profits), including the 2026 lower rates for children and young people. Returns the tax per bracket. "
+        "profits), including the 2026 lower rates for children and young people and the tax reduction of "
+        "art. 16. Returns the tax per bracket, the reduction and the tax to pay. "
         "Use it instead of doing tax arithmetic yourself.",
         IncomeTaxArgs,
     ),
@@ -141,7 +147,7 @@ class Toolbox:
                 return self._search(SearchArgs(**args), known if known is not None else [])
             if name == "calculate_income_tax":
                 a = IncomeTaxArgs(**args)
-                result = calculate_income_tax(a.income, a.year, a.children, a.age)
+                result = calculate_income_tax(a.income, a.year, a.children, a.age, a.income_type)
                 return ToolOutcome(json.dumps(asdict(result), ensure_ascii=False))
             if name == "get_income_tax_scale":
                 a = ScaleArgs(**args)

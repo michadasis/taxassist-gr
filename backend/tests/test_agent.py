@@ -47,7 +47,7 @@ def test_tool_call_then_answer():
     # The second model call saw the assistant's tool request and the tool's result
     second = llm.seen[1]
     assert second[-2]["role"] == "assistant" and second[-2]["tool_calls"][0]["id"] == "c1"
-    assert second[-1]["role"] == "tool" and json.loads(second[-1]["content"])["total_tax"] == 4200.0
+    assert second[-1]["role"] == "tool" and json.loads(second[-1]["content"])["total_tax"] == 3683.0  # wages: 4,200 - (777 - 260)
 
 
 def test_provider_fields_of_a_tool_call_are_sent_back():

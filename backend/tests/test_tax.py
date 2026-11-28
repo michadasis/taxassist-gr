@@ -135,3 +135,28 @@ def test_category_comes_from_the_relationship(relationship, category):
     from app.tools.tax import category_of
 
     assert category_of(relationship) == category
+
+
+@pytest.mark.parametrize(
+    "income,children,income_type,expected",
+    [
+        (25_000, 0, "wages", 4_200 - (777 - 260)),  # 13,000 above 12,000 -> 260 less reduction
+        (10_000, 0, "wages", 900 - 777),  # under 12,000: the full reduction
+        (8_000, 0, "pension", 0),  # the reduction is limited to the tax (720)
+        (60_000, 0, "wages", 16_700),  # 48,000 above 12,000 -> 960 > 777: no reduction left
+        (25_000, 0, "business", 4_200),  # freelancers: no reduction
+        (25_000, 0, "agriculture", 4_200 - 777),  # professional farmers: no phase-out
+    ],
+)
+def test_tax_reduction_of_article_16(income, children, income_type, expected):
+    assert calculate_income_tax(income, 2026, children, income_type=income_type).total_tax == pytest.approx(expected)
+
+
+def test_five_children_keep_the_whole_reduction():
+    r = calculate_income_tax(40_000, 2026, 5, income_type="wages")
+    assert r.reduction == min(1_780, r.tax_before_reduction)
+
+
+def test_without_income_type_only_the_scale():
+    r = calculate_income_tax(25_000)
+    assert (r.total_tax, r.reduction) == (4_200, 0)

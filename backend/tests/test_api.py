@@ -45,7 +45,7 @@ def test_chat_streams_tool_call_tokens_and_done(client):
     events = sse_events(r)
     assert events[0]["type"] == "tool_call" and events[0]["name"] == "calculate_income_tax"
     answer = "".join(e["text"] for e in events if e["type"] == "token")
-    assert "4,200.00" in answer
+    assert "3,683.00" in answer  # a salary by default: scale 4,200 minus the art. 16 reduction
     assert events[-1]["type"] == "done"
 
 

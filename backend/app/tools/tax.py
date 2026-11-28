@@ -67,16 +67,58 @@ class BracketLine:
 class IncomeTaxResult:
     income: float
     year: int
-    total_tax: float
+    total_tax: float  # what is paid: scale tax minus the reduction
     effective_rate: float  # total tax / income
     brackets: list[BracketLine]
     notes: list[str] = field(default_factory=list)
+    tax_before_reduction: float = 0.0
+    reduction: float = 0.0  # art. 16 ΚΦΕ
+    income_type: str | None = None
 
 
-def calculate_income_tax(income: float, year: int = 2026, children: int = 0, age: int | None = None) -> IncomeTaxResult:
+# Art. 16 par. 1 ΚΦΕ: the tax of the scale is reduced by this amount, by number of dependent children
+TAX_REDUCTION = {0: 777, 1: 900, 2: 1_120, 3: 1_340, 4: 1_580, 5: 1_780}
+INCOME_TYPES = ("wages", "pension", "agriculture", "business")
+
+
+def tax_reduction(income: float, children: int, income_type: str | None, scale_tax: float) -> tuple[float, list[str]]:
+    """The reduction of art. 16 ΚΦΕ, and why.
+
+    - wages and pensions: the full amount up to 12,000 of income, then 20 less per 1,000 above it
+      (par. 2), except with 5 or more children.
+    - agriculture: only professional farmers (κατ' επάγγελμα, at least 50% of income from farming),
+      art. 29 par. 3; par. 2 speaks of wages and pensions only, so no phase-out.
+    - business (freelancers, companies of one person): no reduction.
+    The reduction can't be larger than the tax itself.
+    """
+    if income_type is None:
+        return 0.0, []
+    if income_type not in INCOME_TYPES:
+        raise ValueError(f"unknown income_type '{income_type}', use one of {INCOME_TYPES}")
+    if income_type == "business":
+        return 0.0, ["no tax reduction for business income: art. 16 applies to wages, pensions and farmers"]
+    base = TAX_REDUCTION.get(children, TAX_REDUCTION[5] + 220 * (children - 5))
+    notes = [f"tax reduction of art. 16 par. 1 ΚΦΕ: {base:,} for {children} dependent child(ren)"]
+    if income_type in ("wages", "pension") and income > 12_000 and children < 5:
+        cut = (income - 12_000) * 20 / 1_000
+        notes.append(f"reduced by 20 per 1,000 above 12,000 (art. 16 par. 2): -{min(cut, base):,.2f}")
+        base = max(0.0, base - cut)
+    if income_type == "agriculture":
+        notes.append("only for professional farmers with at least 50% of income from farming (art. 29 par. 3)")
+    reduction = round(min(base, scale_tax), 2)
+    if reduction < base:
+        notes.append("the reduction is limited to the amount of the tax")
+    return reduction, notes
+
+
+def calculate_income_tax(
+    income: float, year: int = 2026, children: int = 0, age: int | None = None, income_type: str | None = None
+) -> IncomeTaxResult:
     """Income tax with the progressive scale: every bracket taxes only the part of the income inside it.
 
     Example for 25,000 in 2026: 10,000 x 9% + 10,000 x 20% + 5,000 x 26% = 900 + 2,000 + 1,300 = 4,200
+    With income_type ("wages", "pension", "agriculture", "business") the reduction of art. 16 is taken off:
+    a salary of 25,000 pays 4,200 - (777 - 260) = 3,683.
     """
     if income < 0:
         raise ValueError("income cannot be negative")
@@ -97,9 +139,11 @@ def calculate_income_tax(income: float, year: int = 2026, children: int = 0, age
             break
         start = end
 
-    total = round(total, 2)
+    scale_tax = round(total, 2)
+    reduction, why = tax_reduction(income, children, income_type, scale_tax)
+    total = round(scale_tax - reduction, 2)
     effective = round(total / income, 4) if income else 0.0
-    return IncomeTaxResult(income, year, total, effective, lines, notes)
+    return IncomeTaxResult(income, year, total, effective, lines, notes + why, scale_tax, reduction, income_type)
 
 
 def income_tax_scale(year: int = 2026, children: int = 0, age: int | None = None) -> dict:
