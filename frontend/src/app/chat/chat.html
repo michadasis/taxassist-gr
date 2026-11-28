@@ -1,0 +1,69 @@
+<section class="chat">
+  <div class="messages" #scroller>
+    @if (messages().length === 0) {
+      <div class="empty">
+        <h2>Ρώτα κάτι για τη φορολογία</h2>
+        <p>Απαντάω από τα έγγραφα της βάσης γνώσης και κάνω τους υπολογισμούς με εργαλεία, όχι από μνήμης.</p>
+        <div class="examples">
+          @for (example of examples; track example) {
+            <button type="button" (click)="send(example)">{{ example }}</button>
+          }
+        </div>
+      </div>
+    }
+
+    @for (message of messages(); track $index) {
+      <article class="message" [class.user]="message.role === 'user'">
+        @if (message.role === 'user') {
+          <p class="bubble">{{ message.content }}</p>
+        } @else {
+          @for (tool of message.tools; track $index) {
+            <div class="tool">
+              <span class="dot"></span>{{ toolLabel(tool.name) }}
+              <code>{{ tool.arguments | json }}</code>
+            </div>
+          }
+          <div class="bubble answer">
+            @if (message.content) {
+              <span [innerHTML]="format(message.content)"></span>
+            } @else if (message.streaming) {
+              <span class="typing">Σκέφτομαι…</span>
+            }
+            @if (message.error) {
+              <p class="error">{{ message.error }}</p>
+            }
+          </div>
+          @if (message.sources.length) {
+            <details class="sources">
+              <summary>Πηγές ({{ message.sources.length }})</summary>
+              @for (source of message.sources; track source.n) {
+                <div class="source">
+                  <span class="cite">{{ source.n }}</span>
+                  <strong>{{ source.document }}</strong>
+                  <small>ομοιότητα {{ source.score | number: '1.2-2' }}</small>
+                  <p>{{ source.content }}</p>
+                </div>
+              }
+            </details>
+          }
+        }
+      </article>
+    }
+  </div>
+
+  <form class="composer" (submit)="$event.preventDefault(); send()">
+    <input
+      type="text"
+      placeholder="π.χ. Πόσος φόρος για 32.000 €;"
+      aria-label="Ερώτηση"
+      [value]="draft()"
+      (input)="draft.set($any($event.target).value)"
+    />
+    @if (busy()) {
+      <button type="button" class="secondary" (click)="stop()">Διακοπή</button>
+    } @else {
+      <button type="submit" [disabled]="!canSend()">Αποστολή</button>
+    }
+  </form>
+  <p class="disclaimer">Demo project. Οι απαντήσεις δεν είναι φορολογική συμβουλή.</p>
+</section>

@@ -1,0 +1,46 @@
+.documents {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+.hint {
+  color: var(--muted);
+}
+.upload {
+  display: inline-block;
+  background: var(--accent);
+  color: white;
+  padding: 10px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  margin: 8px 0 16px;
+}
+.upload.disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.upload input {
+  display: none;
+}
+.message {
+  color: var(--danger);
+}
+.message.ok {
+  color: var(--ok);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+th,
+td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+}
+th {
+  color: var(--muted);
+  font-weight: 600;
+}

@@ -1,0 +1,128 @@
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 64px);
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.empty {
+  margin: auto 0;
+  text-align: center;
+}
+.empty p {
+  color: var(--muted);
+}
+.examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+.examples button {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  text-align: left;
+  font-weight: 400;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.message.user {
+  align-items: flex-end;
+}
+
+.bubble {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  max-width: 85%;
+  line-height: 1.55;
+  background: var(--accent);
+  color: white;
+}
+.answer {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.typing {
+  color: var(--muted);
+}
+.error {
+  color: var(--danger);
+  margin: 8px 0 0;
+}
+
+.tool {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tool .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.tool code {
+  font-size: 12px;
+  background: var(--surface);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.sources {
+  max-width: 85%;
+  font-size: 14px;
+}
+.sources summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.source {
+  border-left: 3px solid var(--border);
+  padding: 4px 12px;
+  margin: 10px 0;
+}
+.source p {
+  white-space: pre-wrap;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.source small {
+  color: var(--muted);
+  margin-left: 8px;
+}
+
+.composer {
+  display: flex;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+.composer input {
+  flex: 1;
+}
+.disclaimer {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  margin: 4px 0 12px;
+}

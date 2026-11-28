@@ -1,0 +1,10 @@
+<header>
+  <a routerLink="/" class="brand">TaxAssist <span>GR</span></a>
+  <nav>
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Chat</a>
+    <a routerLink="/documents" routerLinkActive="active">Έγγραφα</a>
+  </nav>
+</header>
+<main>
+  <router-outlet />
+</main>

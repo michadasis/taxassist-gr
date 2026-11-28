@@ -1,0 +1,42 @@
+import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { ChatEvent, ChatMessage } from '../models';
+import { readSse } from './sse';
+
+/**
+ * Sends the conversation to the backend and streams back the agent's events.
+ *
+ * It returns an Observable: nothing is sent until someone subscribes, events arrive one by one,
+ * and unsubscribing (e.g. the user presses "Stop" or leaves the page) aborts the HTTP request.
+ */
+@Injectable({ providedIn: 'root' })
+export class ChatService {
+  stream(messages: ChatMessage[]): Observable<ChatEvent> {
+    return new Observable<ChatEvent>((subscriber) => {
+      const controller = new AbortController();
+
+      (async () => {
+        try {
+          const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messages }),
+            signal: controller.signal,
+          });
+          if (!response.ok || !response.body) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          for await (const event of readSse(response.body)) {
+            subscriber.next(event);
+          }
+          subscriber.complete();
+        } catch (err) {
+          if (!controller.signal.aborted) subscriber.error(err);
+        }
+      })();
+
+      return () => controller.abort(); // runs on unsubscribe
+    });
+  }
+}
