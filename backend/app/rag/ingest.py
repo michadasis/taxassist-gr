@@ -26,13 +26,24 @@ def extract_text(filename: str, data: bytes) -> str:
     raise ValueError(f"unsupported file type '{suffix}', use one of {sorted(SUPPORTED)}")
 
 
+def embedding_inputs(name: str, text: str, chunks: list[str]) -> list[str]:
+    """What gets embedded for each chunk: the document's title in front of the chunk text.
+
+    A chunk from the middle of a law ("...the rate is reduced to 13%...") doesn't say which law it is from.
+    With the title in front, a question about VAT finds chunks of the VAT code more easily.
+    The title is the first line if it is a Markdown heading ("# Κώδικας ΦΠΑ"), otherwise the file name.
+    """
+    first = text.lstrip().split("\n", 1)[0]
+    title = first[2:].strip() if first.startswith("# ") else name
+    return [f"{title}\n{chunk}" for chunk in chunks]
+
+
 def ingest(name: str, data: bytes, store: VectorStore, llm: LLM, chunk_size: int, overlap: int) -> DocumentInfo:
     text = extract_text(name, data)
     chunks = split_text(text, chunk_size, overlap)
     if not chunks:
         raise ValueError("the document has no text")
-    # Each chunk is embedded with its document name in front: it helps the search find the right document
-    embeddings = llm.embed([f"{name}\n{chunk}" for chunk in chunks])
+    embeddings = llm.embed(embedding_inputs(name, text, chunks))
     return store.add_document(name, chunks, embeddings)
 
 
