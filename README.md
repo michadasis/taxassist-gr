@@ -11,6 +11,8 @@ Docker Compose · GitHub Actions
 **Live demo: [taxassist-gr.vercel.app](https://taxassist-gr.vercel.app)** (Gemini Flash-Lite and Gemini Embedding 2,
 read-only knowledge base)
 
+![TaxAssist GR answering from the VAT Code, with the tool call and the sources](docs/screenshot-chat.png)
+
 ## What it does
 
 - **Chat with streaming:** the answer appears word by word (Server-Sent Events).

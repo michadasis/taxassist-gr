@@ -82,3 +82,9 @@ input[type='text'] {
   border-top: 1px solid var(--border);
   margin: 10px 0;
 }
+.answer-md blockquote {
+  margin: 8px 0;
+  padding: 2px 12px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}

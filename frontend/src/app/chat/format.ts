@@ -2,7 +2,7 @@
  * The model's answer (a small subset of Markdown) -> safe HTML.
  *
  * Supported: headings (#, ##, ###), bullet lists (- or *), numbered lists, **bold**, *italic*,
- * horizontal rules (---), and [1] citations as badges.
+ * quotes (> ...), horizontal rules (---), and [1] citations as badges.
  *
  * The text comes from an LLM, so it is untrusted: we escape every HTML character FIRST,
  * then add only our own tags. (Angular's [innerHTML] sanitizes too; this is a second layer.)
@@ -22,6 +22,7 @@ export function formatAnswer(text: string): string {
     const bullet = line.match(/^\s*[-*]\s+(.*)$/);
     const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
     const heading = line.match(/^(#{1,4})\s+(.*)$/);
+    const quote = line.match(/^&gt;\s?(.*)$/); // ">" was escaped above
 
     if (bullet || numbered) {
       const kind = bullet ? 'ul' : 'ol';
@@ -36,6 +37,8 @@ export function formatAnswer(text: string): string {
     closeList();
     if (heading) {
       html.push(`<h4>${inline(heading[2])}</h4>`);
+    } else if (quote) {
+      html.push(`<blockquote>${inline(quote[1])}</blockquote>`);
     } else if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
       html.push('<hr>');
     } else if (line.trim() === '') {
@@ -48,8 +51,8 @@ export function formatAnswer(text: string): string {
   // No line break right before or after a block element
   return html
     .join('')
-    .replace(/(<br>)+(?=<(ul|ol|h4|hr))/g, '')
-    .replace(/(<\/(ul|ol|h4)>|<hr>)(<br>)+/g, '$1')
+    .replace(/(<br>)+(?=<(ul|ol|h4|hr|blockquote))/g, '')
+    .replace(/(<\/(ul|ol|h4|blockquote)>|<hr>)(<br>)+/g, '$1')
     .replace(/(<br>)+$/, '');
 }
 

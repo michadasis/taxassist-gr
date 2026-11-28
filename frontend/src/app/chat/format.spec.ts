@@ -17,6 +17,12 @@ describe('formatAnswer', () => {
     );
   });
 
+  it('renders quotes', () => {
+    expect(formatAnswer('κείμενο\n> *Σημείωση:* έλεγξε')).toBe(
+      'κείμενο<blockquote><em>Σημείωση:</em> έλεγξε</blockquote>',
+    );
+  });
+
   it('renders headings, numbered lists and rules', () => {
     expect(formatAnswer('### ΦΠΑ\n1. ένα\n2. δύο\n---\nτέλος')).toBe(
       '<h4>ΦΠΑ</h4><ol><li>ένα</li><li>δύο</li></ol><hr>τέλος',
