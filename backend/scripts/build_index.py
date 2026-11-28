@@ -1,6 +1,6 @@
 """Builds data/index from data/knowledge with the embedding model configured in .env.
 
-    python scripts/build_index.py [--budget 700]
+    python scripts/build_index.py [--budget 700] [--batch 16 --pause 15]
 
 Run it again whenever the documents, the chunk settings or the embedding model change.
 Free API tiers allow only so many requests per minute (and per day), so every embedding is also saved
@@ -54,8 +54,10 @@ class CachedPatientLLM:
         if len(missing) > self.budget:
             raise BudgetExceeded(f"needs {len(missing)} new embeddings, {self.budget} left in this run's budget")
         self.budget -= len(missing)
-        for start in range(0, len(missing), 64):
-            batch = missing[start : start + 64]
+        for start in range(0, len(missing), self.batch):
+            if start:
+                time.sleep(self.pause)  # free tiers also limit tokens per minute: long chunks need slower batches
+            batch = missing[start : start + self.batch]
             for attempt in range(10):
                 try:
                     vectors = self.llm.embed(batch)
@@ -70,7 +72,7 @@ class CachedPatientLLM:
                 for text, vector in zip(batch, vectors, strict=True):
                     self.cache[self.key(text)] = vector
                     f.write(json.dumps([self.key(text), vector]) + "\n")
-            log.info("  %d/%d new embeddings", min(start + 64, len(missing)), len(missing))
+            log.info("  %d/%d new embeddings", min(start + self.batch, len(missing)), len(missing))
         return [self.cache[self.key(t)] for t in texts]
 
 
@@ -82,9 +84,14 @@ def main():
     started = time.time()
     index_dir = Path(s.index_dir)
     index_dir.mkdir(parents=True, exist_ok=True)
-    budget = int(sys.argv[sys.argv.index("--budget") + 1]) if "--budget" in sys.argv else 700
+
+    def option(name: str, default: float) -> float:
+        return float(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else default
+
+    budget = int(option("--budget", 700))
     cache = index_dir / "embed-cache.jsonl"
     llm = CachedPatientLLM(create_llm(s), cache, s.embedding_model, s.embedding_dimensions, budget)
+    llm.batch, llm.pause = int(option("--batch", 64)), option("--pause", 0)
     count = build_index(
         Path(s.knowledge_dir),
         index_dir,
