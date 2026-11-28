@@ -16,12 +16,19 @@ read-only knowledge base)
 ## What it does
 
 - **Chat with streaming:** the answer appears word by word (Server-Sent Events).
-- **RAG over official texts:** the knowledge base holds the consolidated VAT Code (law 5144/2024), the Tax
-  Procedure Code (law 4987/2022) and AADE's 2026 FAQs for the E1 and E3 returns and myDATAapp: over 500 pages
-  in 791 chunks. The answer cites the chunks it used as `[1]`, `[2]`, shown under the message.
-  Locally you can also upload your own PDF, Markdown or text files.
-- **Tool calling agent:** the model decides when to search the documents, calculate income tax with the
-  progressive scale (2025 and 2026 scales) or calculate VAT. The UI shows each tool call and its arguments.
+- **RAG over official texts:** the Income Tax Code (law 4172/2013, codified up to law 5264/2025), the VAT Code
+  (law 5144/2024), the Property Tax Code (law 5219/2025: ENFIA, inheritance, gifts, parental benefits), the
+  Tax Procedure Code (law 4987/2022), the Code of Collection of Public Revenue (law 4978/2022), and AADE's 2026
+  FAQs for the E1 and E3 returns and myDATAapp: about 2,000 chunks. The answer cites the chunks it used as
+  `[1]`, `[2]`, shown under the message. Locally you can also upload your own PDF, Markdown or text files.
+- **Hybrid search:** meaning (embeddings) and exact words (BM25 with Greek-aware tokens), merged with Reciprocal
+  Rank Fusion. Keyword search needs no API, so documents are searchable before they have embeddings and search
+  keeps working if the embedding API is down.
+- **Tools for every amount:** income tax with the 2026 scale and its lower rates for children and young people
+  (art. 15 of the Income Tax Code), the scale itself, inheritance / gift / parental benefit tax with the official
+  scales (art. 78, 79, 98 of the Property Tax Code, the category worked out from the relationship), and VAT.
+- **Fresh example questions on every visit:** the server picks random passages from the knowledge base and the
+  model writes a question each passage answers, plus one calculation with random numbers.
 - **Runs without an API key:** a fake model (`LLM_PROVIDER=fake`) makes the whole flow work offline, which is
   also what the tests use.
 
