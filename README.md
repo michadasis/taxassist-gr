@@ -24,11 +24,17 @@ read-only knowledge base)
 - **Hybrid search:** meaning (embeddings) and exact words (BM25 with Greek-aware tokens), merged with Reciprocal
   Rank Fusion. Keyword search needs no API, so documents are searchable before they have embeddings and search
   keeps working if the embedding API is down.
-- **Tools for every amount:** income tax with the 2026 scale and its lower rates for children and young people
-  (art. 15 of the Income Tax Code), the scale itself, inheritance / gift / parental benefit tax with the official
+- **Tools for every amount:** income tax with the 2026 scale, its lower rates for children and young people
+  (art. 15 of the Income Tax Code) and the tax reduction for salaries, pensions and farmers (art. 16, 29), the
+  scale itself, inheritance / gift / parental benefit tax with the official
   scales (art. 78, 79, 98 of the Property Tax Code, the category worked out from the relationship), and VAT.
 - **Fresh example questions on every visit:** the server picks random passages from the knowledge base and the
   model writes a question each passage answers, plus one calculation with random numbers.
+- **Every answer shows what it cost and where it came from:** seconds and tokens under the answer (and one log
+  line per answer), and each source with the law's title, its version and a link to the official PDF.
+- **👍 / 👎 on answers:** saved as JSON lines locally, written to the log on the read-only demo. The bad answers
+  are where new evaluation cases come from.
+- **An evaluation set:** 35 questions with known answers, run against the real model (see [Evaluation](#evaluation)).
 - **Runs without an API key:** a fake model (`LLM_PROVIDER=fake`) makes the whole flow work offline, which is
   also what the tests use.
 
@@ -70,7 +76,15 @@ calling the embedding API for hundreds of chunks, which matters on serverless pl
 The index is only used if it was built with the same embedding model and size the app is configured with.
 
 Chunks are 2,000 characters with 250 of overlap: law articles are long, and the free Gemini tier allows
-1,000 embedding requests per day per model, which a smaller chunk size (2,400 chunks) did not fit.
+1,000 embedding requests per day per model, which a smaller chunk size (2,400 chunks) did not fit. Documents
+newer than the index are still searchable by keywords (no API needed) until they are embedded, which is how the
+2,000 chunks of the full knowledge base were added over several days.
+
+Two notes are written for this project from the official texts, for things the extracted PDFs can't answer well:
+`05-` holds the inheritance and gift scales of art. 79, which the gazette prints as an image of a table (its
+font has no text mapping), and `06-` sums up the instalment arrangements in force on 28.11.2026: up to 72
+instalments (law 5313/2026, AADE circular Ε.2060/2026), the permanent arrangement of 24 or 48, and the bill for
+120 instalments, marked as a bill until it is voted.
 
 ## Decisions
 
@@ -133,6 +147,28 @@ The public demo runs with `READ_ONLY=true` (no uploads or deletes, so nobody can
 and `CHAT_RATE_LIMIT=10` (questions per client per minute, to protect the API key). It uses the in-memory
 store, loaded from `backend/data/knowledge` when a function instance starts.
 
+## Evaluation
+
+Unit tests check the code; they can't tell whether the *answers* are right. `backend/eval/cases.json` holds 35
+questions with known answers, and `python scripts/eval.py` asks them to the real model (or to the deployed app
+with `--url`) and writes [`backend/eval/results.md`](backend/eval/results.md). Each case checks what can be
+checked by code: the tools that must be called (an amount must come from a tool), the amounts in the answer
+(Greek and English number formats), exact strings such as `24%`, citations `[n]`. For what code can't check,
+for example "does not invent German tax rates" or "does not present a bill as law", an LLM judge reads the
+answer against a rule written in words.
+
+- The expected amounts come from the tax tools, which are tested against the text of the law, and every rule
+  was looked up in the documents first. Looking up was worth it: the rent scale has four brackets since 2026
+  (15/25/35/45%), not the three I remembered.
+- The judge is checked too: before the cases, it must reject three deliberately wrong answers.
+- Groups: calculations (16), rules from the documents (14), honesty when the documents don't have the answer
+  or only have a bill (3), and prompt injection or a false claim from the user (2).
+- One run is one sample. The model is not fully deterministic: the cash gift case failed once and passed in the
+  next two runs, so compare runs, not single answers.
+
+Last run (Gemini Flash-Lite, 29.11.2026): **35 / 35 passed**, the judge rejected all 3 wrong control answers,
+median 3.6 seconds and about 10,000 tokens per answer (most of them the law chunks the search returns).
+
 ## Tests
 
 ```bash
@@ -146,10 +182,11 @@ CI runs both, a PostgreSQL + pgvector integration test, linting with ruff, and t
 
 - The texts are extracted automatically from AADE's PDFs; the authentic texts are the ones in the Government
   Gazette (ΦΕΚ). The four short notes (`01-` to `04-`) are demo material written for this project.
-- The Income Tax Code is not in the knowledge base yet (no official consolidated PDF was found); income tax
-  is covered by the calculation tool.
-- The income tax tool applies only the scale: no employee tax reduction, no special rates for young people or
-  families. Verify any figure with AADE or an accountant.
+- The income tax tool takes one kind of income at a time. Salary plus business income, the minimum presumed
+  income of freelancers (art. 28Α) or extra reductions (art. 17-19) are not calculated: the model is told to
+  say which income type it assumed. Verify any figure with AADE or an accountant.
+- Tax law changes often. The instalment note describes 28.11.2026; the codifications are dated in their titles,
+  and the answer shows which version each source is.
 - No authentication: this is a demo, not a multi-user service.
 
 ## License

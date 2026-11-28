@@ -131,10 +131,10 @@
   white-space: pre-wrap;
   color: var(--muted);
   margin: 6px 0 0;
-}
-.source small {
-  color: var(--muted);
-  margin-left: 8px;
+  /* a chunk is up to 2,000 characters: show a few lines, scroll for the rest */
+  max-height: 9.5em;
+  overflow-y: auto;
+  padding-right: 6px;
 }
 
 .composer {
