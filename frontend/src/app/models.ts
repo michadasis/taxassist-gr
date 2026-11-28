@@ -8,6 +8,8 @@ export interface ChatMessage {
 export interface Source {
   n: number; // the number the answer cites as [n]
   document: string;
+  title: string; // e.g. the law and which version of it
+  url: string | null; // the official PDF, when known
   position: number;
   content: string;
   score: number;
@@ -19,8 +21,17 @@ export type ChatEvent =
   | { type: 'token'; text: string }
   | { type: 'tool_call'; name: string; arguments: Record<string, unknown> }
   | { type: 'sources'; sources: Source[] }
-  | { type: 'done' }
+  | { type: 'done'; stats?: AnswerStats }
   | { type: 'error'; message: string };
+
+// What one answer cost (backend/app/agent.py, class Stats)
+export interface AnswerStats {
+  seconds: number;
+  model_calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  tools: string[];
+}
 
 export interface DocumentInfo {
   id: number;
@@ -35,4 +46,6 @@ export interface UiMessage extends ChatMessage {
   sources: Source[];
   error?: string;
   streaming?: boolean;
+  stats?: AnswerStats;
+  rating?: 'up' | 'down';
 }

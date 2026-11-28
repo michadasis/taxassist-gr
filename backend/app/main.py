@@ -9,6 +9,7 @@ import threading
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, status
@@ -18,11 +19,12 @@ from fastapi.responses import StreamingResponse
 from app.agent import Agent
 from app.config import Settings, get_settings
 from app.llm import LLM, create_llm
+from app.rag.catalog import read_catalog
 from app.rag.index import load_index
 from app.rag.ingest import SUPPORTED, add_unembedded, ingest, ingest_folder
 from app.rag.store import MemoryStore, PgVectorStore, VectorStore
 from app.ratelimit import RateLimiter
-from app.schemas import ChatRequest, DocumentOut, HealthOut
+from app.schemas import ChatRequest, DocumentOut, FeedbackIn, HealthOut
 from app.suggestions import Suggestions
 from app.tools.registry import Toolbox
 
@@ -44,7 +46,8 @@ class Services:
 def build_services(settings: Settings) -> Services:
     llm = create_llm(settings)
     store: VectorStore = PgVectorStore(settings.database_url) if settings.vector_store == "postgres" else MemoryStore()
-    agent = Agent(llm, Toolbox(store, llm, settings.top_k), settings.max_agent_steps)
+    catalog = read_catalog(Path(settings.knowledge_dir))
+    agent = Agent(llm, Toolbox(store, llm, settings.top_k), settings.max_agent_steps, catalog)
     return Services(settings, llm, store, agent, Suggestions(store, llm))
 
 
@@ -94,6 +97,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         return ensure_services(request.app)
 
     limiter = RateLimiter(settings.chat_rate_limit)
+    feedback_limiter = RateLimiter(settings.chat_rate_limit * 3)  # 0 = no limit, as for the chat
+    feedback_lock = threading.Lock()
 
     def client_ip(request: Request) -> str:
         # Behind a proxy (Vercel, nginx) the real address is the first one in X-Forwarded-For
@@ -130,6 +135,16 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             # Server-Sent Events: each event is a line "data: <json>" followed by an empty line
             try:
                 for event in s.agent.run(history):
+                    if event["type"] == "done":
+                        st = event["stats"]  # one line per answer: enough to see cost and speed in the logs
+                        log.info(
+                            "answered in %.1fs, %d model calls, %d+%d tokens, tools %s",
+                            st["seconds"],
+                            st["model_calls"],
+                            st["prompt_tokens"],
+                            st["completion_tokens"],
+                            st["tools"],
+                        )
                     yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
             except Exception:
                 log.exception("chat failed")
@@ -138,6 +153,17 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         return StreamingResponse(
             events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
         )
+
+    @app.post("/api/feedback", status_code=status.HTTP_204_NO_CONTENT)
+    def feedback(body: FeedbackIn, request: Request, s: Services = Depends(get_services)):
+        if not feedback_limiter.allow(client_ip(request)):
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many requests")
+        record = {"at": datetime.now(UTC).isoformat(timespec="seconds"), **body.model_dump()}
+        line = json.dumps(record, ensure_ascii=False)
+        log.info("feedback %s", line)  # on Vercel the disk is read-only, so the log is where it is kept
+        if not s.settings.read_only and s.settings.feedback_file:
+            with feedback_lock, open(s.settings.feedback_file, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
 
     @app.get("/api/documents", response_model=list[DocumentOut])
     def list_documents(s: Services = Depends(get_services)):

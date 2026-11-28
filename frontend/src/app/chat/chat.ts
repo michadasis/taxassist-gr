@@ -1,4 +1,4 @@
-import { DecimalPipe, JsonPipe } from '@angular/common';
+import { JsonPipe } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -17,7 +17,7 @@ import { formatAnswer, toolLabel } from './format';
 
 @Component({
   selector: 'app-chat',
-  imports: [JsonPipe, DecimalPipe],
+  imports: [JsonPipe],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
 })
@@ -89,6 +89,33 @@ export class Chat implements OnInit, OnDestroy {
     });
   }
 
+  /** 👍 / 👎 on the answer at `index`; the question is the user message just before it */
+  rate(index: number, rating: 'up' | 'down'): void {
+    const list = this.messages();
+    const answer = list[index];
+    if (!answer || answer.rating) return;
+    this.chat.feedback({
+      rating,
+      question: list[index - 1]?.content ?? '',
+      answer: answer.content,
+      tools: answer.tools.map((t) => t.name),
+    });
+    this.messages.update((all) => all.map((m, i) => (i === index ? { ...m, rating } : m)));
+  }
+
+  /** "6,0″ · 8,7k tokens": how long the answer took and how much of the model it used */
+  statsLabel(m: UiMessage): string {
+    if (!m.stats) return '';
+    const tokens = m.stats.prompt_tokens + m.stats.completion_tokens;
+    const seconds = m.stats.seconds.toLocaleString('el-GR', { maximumFractionDigits: 1 });
+    const parts = [`${seconds}″`];
+    if (tokens)
+      parts.push(
+        `${(tokens / 1000).toLocaleString('el-GR', { maximumFractionDigits: 1 })}k tokens`,
+      );
+    return parts.join(' · ');
+  }
+
   stop(): void {
     this.subscription?.unsubscribe(); // aborts the fetch, see ChatService
     this.finish();
@@ -118,6 +145,7 @@ export class Chat implements OnInit, OnDestroy {
         this.updateLast((m) => ({ ...m, error: event.message }));
         break;
       case 'done':
+        this.updateLast((m) => ({ ...m, stats: event.stats }));
         break;
     }
   }

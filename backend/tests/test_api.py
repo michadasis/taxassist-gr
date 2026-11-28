@@ -93,3 +93,20 @@ def test_chat_rate_limit(demo_client):
 def test_suggestions_endpoint(client):
     questions = client.get("/api/suggestions").json()["questions"]
     assert len(questions) == 4 and all(isinstance(q, str) and q for q in questions)
+
+
+def test_feedback_is_saved_as_one_json_line(tmp_path):
+    settings = isolated_settings(tmp_path, feedback_file=str(tmp_path / "feedback.jsonl"))
+    with TestClient(create_app(settings)) as c:
+        r = c.post("/api/feedback", json={"rating": "down", "question": "Πόσος ΦΠΑ;", "answer": "λάθος"})
+        assert r.status_code == 204
+        assert c.post("/api/feedback", json={"rating": "meh", "question": "x", "answer": "y"}).status_code == 422
+    [line] = (tmp_path / "feedback.jsonl").read_text(encoding="utf-8").splitlines()
+    assert json.loads(line)["rating"] == "down"
+
+
+def test_read_only_feedback_is_not_written_to_disk(tmp_path):
+    settings = isolated_settings(tmp_path, read_only=True, feedback_file=str(tmp_path / "feedback.jsonl"))
+    with TestClient(create_app(settings)) as c:
+        assert c.post("/api/feedback", json={"rating": "up", "question": "x", "answer": "y"}).status_code == 204
+    assert not (tmp_path / "feedback.jsonl").exists()

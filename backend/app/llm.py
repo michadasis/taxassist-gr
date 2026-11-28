@@ -42,7 +42,15 @@ class ToolCalls:
     calls: list[ToolCall]
 
 
-LLMEvent = TextDelta | ToolCalls
+@dataclass
+class Usage:
+    """Tokens one model call used: what the provider bills. Sent at the end, if the provider reports it."""
+
+    prompt_tokens: int
+    completion_tokens: int
+
+
+LLMEvent = TextDelta | ToolCalls | Usage
 
 
 class LLM(Protocol):
@@ -76,12 +84,16 @@ class OpenAICompatibleLLM:
             messages=messages,
             temperature=0.2,  # low: we want factual, repeatable answers, not creativity
             stream=True,
+            stream_options={"include_usage": True},  # ask for the token counts in the last chunk
             **extra,
         )
         # Tool calls arrive in pieces too: the name in one chunk, the JSON arguments over many.
         # We glue the pieces together per tool call (`index`) and hand them over at the end.
         pending: dict[int, dict] = {}
+        usage = None
         for chunk in stream:
+            if getattr(chunk, "usage", None):
+                usage = chunk.usage  # some providers repeat it on every chunk: keep the last one
             if not chunk.choices:
                 continue
             delta = chunk.choices[0].delta
@@ -109,6 +121,8 @@ class OpenAICompatibleLLM:
                     for _, s in sorted(pending.items())
                 ]
             )
+        if usage:
+            yield Usage(usage.prompt_tokens or 0, usage.completion_tokens or 0)
 
 
 OPENAI_COMPATIBLE = {"openai", "azure", "gemini", "groq", "ollama"}

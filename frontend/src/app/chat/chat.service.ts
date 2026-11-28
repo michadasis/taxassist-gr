@@ -21,6 +21,16 @@ export class HttpStatusError extends Error {
 export class ChatService {
   private readonly http = inject(HttpClient);
 
+  /** 👍 / 👎 on an answer. Fire and forget: a failed rating is not worth an error message. */
+  feedback(body: {
+    rating: 'up' | 'down';
+    question: string;
+    answer: string;
+    tools: string[];
+  }): void {
+    this.http.post('/api/feedback', body).subscribe({ error: () => undefined });
+  }
+
   /** Example questions for the home screen, different on every call */
   suggestions(): Observable<string[]> {
     return this.http.get<{ questions: string[] }>('/api/suggestions').pipe(map((r) => r.questions));

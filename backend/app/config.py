@@ -38,6 +38,8 @@ class Settings(BaseSettings):
 
     # For a public demo: no uploads or deletes, and a limit on chat requests per client per minute (0 = none)
     read_only: bool = False
+    # 👍/👎 on answers, one JSON line each (not written in read_only mode: there they only go to the log)
+    feedback_file: str = str(Path(__file__).resolve().parent.parent / "data" / "feedback.jsonl")
     chat_rate_limit: int = 0
 
 

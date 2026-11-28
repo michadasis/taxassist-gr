@@ -19,3 +19,4 @@ frontend/.angular/
 # Embedding cache of scripts/build_index.py (large, rebuildable)
 backend/data/index/embed-cache.jsonl
 backend/data/build_index.log
+backend/data/feedback.jsonl

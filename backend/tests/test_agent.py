@@ -2,7 +2,7 @@
 
 import json
 
-from app.agent import Agent
+from app.agent import Agent, source_dict
 from app.llm import TextDelta, ToolCall, ToolCalls
 from app.llm_fake import FakeLLM
 from app.rag.store import MemoryStore
@@ -43,11 +43,14 @@ def test_tool_call_then_answer():
     )
     events = list(make_agent(llm).run([{"role": "user", "content": "φόρος για 25000;"}]))
     assert events[0] == {"type": "tool_call", "name": "calculate_income_tax", "arguments": {"income": 25000}}
-    assert events[-1] == {"type": "done"}
+    assert events[-1]["type"] == "done"
+    assert events[-1]["stats"]["model_calls"] == 2  # one step with a tool + the answer
     # The second model call saw the assistant's tool request and the tool's result
     second = llm.seen[1]
     assert second[-2]["role"] == "assistant" and second[-2]["tool_calls"][0]["id"] == "c1"
-    assert second[-1]["role"] == "tool" and json.loads(second[-1]["content"])["total_tax"] == 3683.0  # wages: 4,200 - (777 - 260)
+    assert (
+        second[-1]["role"] == "tool" and json.loads(second[-1]["content"])["total_tax"] == 3683.0
+    )  # wages: 4,200 - (777 - 260)
 
 
 def test_provider_fields_of_a_tool_call_are_sent_back():
@@ -138,3 +141,24 @@ def test_inheritance_tool_decides_the_category_itself():
     outcome = toolbox.run("calculate_inheritance_tax", json.dumps({"value": 120_000, "relationship": "uncle_aunt"}))
     result = json.loads(outcome.content)
     assert result["category"] == "B" and result["total_tax"] == 5_500
+
+
+def test_sources_carry_the_document_title_and_link():
+    from app.rag.store import SearchResult
+
+    catalog = {"fpa.txt": {"title": "Κώδικας ΦΠΑ (ν. 5144/2024)", "url": "https://www.aade.gr/fpa.pdf"}}
+    s = source_dict(1, SearchResult("fpa.txt", 0, "24%", 0.9), catalog)
+    assert s["title"] == "Κώδικας ΦΠΑ (ν. 5144/2024)" and s["url"].endswith("fpa.pdf")
+    unknown = source_dict(2, SearchResult("upload.pdf", 0, "x", 0.5), catalog)
+    assert unknown["title"] == "upload.pdf" and unknown["url"] is None
+
+
+def test_stats_add_up_the_tokens_of_every_model_call():
+    from app.agent import Stats
+    from app.llm import Usage
+
+    stats = Stats()
+    stats.add(Usage(100, 20))
+    stats.add(Usage(300, 50))
+    d = stats.as_dict()
+    assert (d["prompt_tokens"], d["completion_tokens"]) == (400, 70)

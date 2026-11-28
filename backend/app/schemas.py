@@ -20,6 +20,16 @@ class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
 
 
+class FeedbackIn(BaseModel):
+    """👍 or 👎 on one answer. The bad ones become new questions for the evaluation set (scripts/eval.py)."""
+
+    rating: Literal["up", "down"]
+    question: str = Field(min_length=1, max_length=4000)
+    answer: str = Field(max_length=20000)
+    tools: list[str] = Field(default_factory=list, max_length=20)
+    comment: str = Field(default="", max_length=1000)
+
+
 class DocumentOut(BaseModel):
     id: int
     name: str

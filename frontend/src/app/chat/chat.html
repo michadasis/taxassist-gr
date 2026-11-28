@@ -27,7 +27,7 @@
       </div>
     }
 
-    @for (message of messages(); track $index) {
+    @for (message of messages(); track $index; let i = $index) {
       <article class="message" [class.user]="message.role === 'user'">
         @if (message.role === 'user') {
           <p class="bubble">{{ message.content }}</p>
@@ -54,12 +54,30 @@
               @for (source of message.sources; track source.n) {
                 <div class="source">
                   <span class="cite">{{ source.n }}</span>
-                  <strong>{{ source.document }}</strong>
-                  <small>ομοιότητα {{ source.score | number: '1.2-2' }}</small>
+                  @if (source.url) {
+                    <a [href]="source.url" target="_blank" rel="noopener">{{ source.title }}</a>
+                  } @else {
+                    <strong>{{ source.title }}</strong>
+                  }
                   <p>{{ source.content }}</p>
                 </div>
               }
             </details>
+          }
+          @if (!message.streaming && message.content) {
+            <div class="meta">
+              <span class="stats">{{ statsLabel(message) }}</span>
+              @if (message.rating) {
+                <span class="thanks">Ευχαριστώ για τη βαθμολογία</span>
+              } @else {
+                <button type="button" class="rate" title="Καλή απάντηση" (click)="rate(i, 'up')">
+                  👍
+                </button>
+                <button type="button" class="rate" title="Κακή απάντηση" (click)="rate(i, 'down')">
+                  👎
+                </button>
+              }
+            </div>
           }
         }
       </article>
