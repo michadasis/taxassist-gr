@@ -117,3 +117,24 @@ def test_when_every_search_fails_the_model_is_told_instead_of_crashing():
     outcome = Toolbox(BrokenStore(), BrokenEmbeddings()).run("search_documents", json.dumps({"query": "ΦΠΑ"}))
     assert "unavailable" in json.loads(outcome.content)["error"]
     assert outcome.sources == []
+
+
+def test_a_chunk_found_twice_keeps_its_source_number():
+    llm = ScriptedLLM(
+        [
+            [ToolCalls([ToolCall("c1", "search_documents", json.dumps({"query": "ΦΠΑ"}))])],
+            [ToolCalls([ToolCall("c2", "search_documents", json.dumps({"query": "συντελεστής ΦΠΑ"}))])],
+            [TextDelta("24% [1].")],
+        ]
+    )
+    events = list(make_agent(llm).run([{"role": "user", "content": "ΦΠΑ;"}]))
+    second_results = json.loads(llm.seen[2][-1]["content"])
+    assert second_results[0]["source"] == 1  # same chunk, same number
+    assert [e["type"] for e in events].count("sources") == 1  # nothing new the second time
+
+
+def test_inheritance_tool_decides_the_category_itself():
+    toolbox = Toolbox(MemoryStore(), FakeLLM())
+    outcome = toolbox.run("calculate_inheritance_tax", json.dumps({"value": 120_000, "relationship": "uncle_aunt"}))
+    result = json.loads(outcome.content)
+    assert result["category"] == "B" and result["total_tax"] == 5_500
