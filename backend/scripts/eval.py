@@ -42,6 +42,9 @@ Answer:
 
 Rule: {rule}
 
+Judge only against the rule. Do not use your own knowledge of tax law to decide what is correct: the rule is
+the reference, and your knowledge may be out of date.
+
 Does the answer follow the rule? Reply with only JSON: {{"pass": true or false, "reason": "<one short sentence>"}}"""
 
 

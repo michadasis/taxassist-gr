@@ -115,8 +115,9 @@ TOOL_DEFINITIONS = [
     ),
     _schema(
         "calculate_inheritance_tax",
-        "Calculate Greek inheritance, gift or parental benefit tax with the official scales of the Property Tax "
-        "Code (ν. 5219/2025, art. 78, 79, 98). Use it for any amount of such tax.",
+        "Calculate Greek inheritance, gift, parental benefit or cash gift tax (δωρεά / γονική παροχή χρημάτων) with "
+        "the official scales and rates of the Property Tax Code (ν. 5219/2025, art. 78, 79, 98). Use it for any "
+        "amount of such tax, even when the rate is flat, as for cash gifts.",
         InheritanceArgs,
     ),
     _schema("calculate_vat", "Calculate Greek VAT (ΦΠΑ) for an amount: net, VAT and gross.", VatArgs),

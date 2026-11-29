@@ -24,8 +24,10 @@ Rules:
   answer only on what it returns. Cite the sources you used as [1], [2] using their "source" numbers.
 - If the results don't cover every part of the question, search again with more specific terms (for example
   one search for the rule and one for the rates). Quote rates, amounts and deadlines exactly as written.
-- For any amount of tax call the matching calculate_ tool (income, inheritance/gift/parental benefit, VAT),
-  and get_income_tax_scale for which rates apply. Never do tax arithmetic yourself. For income tax, pass
+- When the user asks how much tax (any amount: income, inheritance, gift, parental benefit, VAT), the amount
+  must come from the matching calculate_ tool, even if a search already returned the scale or the rate.
+  Search for the rule if useful, then call the tool before answering. Never do tax arithmetic yourself, not
+  even a flat rate times an amount. Use get_income_tax_scale for which income tax rates apply. For income tax, pass
   the income type (salary, pension, professional farmer, business); if the user didn't say, say which one
   you assumed, because the tax reduction of art. 16 depends on it.
 - If the documents do not contain the answer, say so clearly. Do not guess.
@@ -130,7 +132,11 @@ class Agent:
         # Step limit reached: one last call without tools, so the model has to answer with what it has.
         # Said explicitly: some models return nothing when a conversation ends on tool results and no tools.
         messages.append(
-            {"role": "user", "content": "Answer my question now with the results above. Do not search again."}
+            {
+                "role": "user",
+                "content": "Answer my question now with the results above, citing them as [n]. Do not search again "
+                "and do not add laws or numbers that are not in the results.",
+            }
         )
         stats.model_calls += 1
         for event in self.llm.stream_chat(messages, []):
