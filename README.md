@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="96" alt="TaxAssist GR logo" /></p>
+
 # TaxAssist GR
 
 An AI assistant for questions about Greek taxation. It answers from a knowledge base of documents (RAG)

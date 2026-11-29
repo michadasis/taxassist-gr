@@ -8,12 +8,15 @@ header {
   background: var(--surface);
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 700;
   font-size: 20px;
   color: var(--text);
   text-decoration: none;
 }
-.brand span {
+.brand .gr {
   color: var(--accent);
 }
 nav {
