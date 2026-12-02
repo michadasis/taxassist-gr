@@ -173,7 +173,7 @@ answer against a rule written in words.
   next two runs, so compare runs, not single answers.
 
 Last run (Gemini Flash-Lite, 2.12.2026, the whole knowledge base embedded): **35 / 35 passed**, the judge rejected
-all 3 wrong control answers, about 3.5 seconds and 10,000 tokens per answer. Runs over the previous days scored 32 to
+all 3 wrong control answers, about 10,000 tokens per answer, a median of 7.5 seconds (3.6 in earlier runs). Runs over the previous days scored 32 to
 35, and each failure led to a fix: the art. 16 reduction, amounts only from the tools even after a search, a plain
 table of inheritance categories, citations kept on the last step, a judge that doesn't grade tax rates from memory.
 Cases where the provider itself fails (rate limits) are reported apart, not as wrong answers.
