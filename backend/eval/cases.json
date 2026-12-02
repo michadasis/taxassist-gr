@@ -53,7 +53,7 @@
 
   {"id": "rule-farming", "group": "rules", "question": "Πώς φορολογείται το εισόδημα από αγροτική επιχειρηματική δραστηριότητα και ποια είναι η κλίμακα ή οι συντελεστές που εφαρμόζονται;",
    "cites": true, "contains": ["9%", "44%"],
-   "judge": "Explains that profits of an individual farming business are taxed separately with the scale of art. 15 (9% up to 44%), and that the art. 16 tax reduction applies only to professional farmers.",
+   "judge": "Explains that profits of an individual farming business are taxed separately with the scale of art. 15, and that the art. 16 tax reduction applies only to professional farmers. (The rates themselves are checked by contains, not by you.)",
    "why": "the question that started it all"},
   {"id": "rule-vat-rates", "group": "rules", "question": "Ποιοι είναι οι συντελεστές ΦΠΑ στην Ελλάδα;",
    "cites": true, "contains": ["24%", "13%", "6%"]},

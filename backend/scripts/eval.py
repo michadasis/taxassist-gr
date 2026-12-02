@@ -194,8 +194,10 @@ def main() -> None:
         tools = [e["name"] for e in events if e["type"] == "tool_call"]
         sources = max((len(e["sources"]) for e in events if e["type"] == "sources"), default=0)
         stats = next((e.get("stats") or {} for e in events if e["type"] == "done"), {})
-        checks = check(case, answer, tools, sources, llm)
-        passed = all(ok for _, ok, _ in checks)
+        # The provider kept failing (rate limit, outage): no answer to grade. Counted apart, not as a wrong answer.
+        errored = any(e["type"] == "error" for e in events) and not answer
+        checks = [] if errored else check(case, answer, tools, sources, llm)
+        passed = not errored and all(ok for _, ok, _ in checks)
         rows.append(
             {
                 **case,
@@ -205,10 +207,12 @@ def main() -> None:
                 "stats": stats,
                 "checks": checks,
                 "passed": passed,
+                "error": errored,
             }
         )
         failed = [f"{name} ({detail})" if detail else name for name, ok, detail in checks if not ok]
-        print(f"[{i + 1}/{len(cases)}] {'PASS' if passed else 'FAIL'} {case['id']}" + (f": {failed}" if failed else ""))
+        result = "ERROR (provider)" if errored else "PASS" if passed else "FAIL"
+        print(f"[{i + 1}/{len(cases)}] {result} {case['id']}" + (f": {failed}" if failed else ""))
         time.sleep(args.pause)
 
     write_report(rows, Path(args.out), args.url or f"local, {settings.chat_model}", judge_errors)
@@ -221,6 +225,8 @@ def write_report(rows: list[dict], out: Path, target: str, judge_errors: int) ->
     for r in rows:
         groups.setdefault(r["group"], []).append(r)
     passed = sum(r["passed"] for r in rows)
+    errors = sum(r.get("error", False) for r in rows)
+    graded = len(rows) - errors
     seconds = [r["stats"].get("seconds", 0) for r in rows if r["stats"]]
     tokens = [r["stats"].get("prompt_tokens", 0) + r["stats"].get("completion_tokens", 0) for r in rows if r["stats"]]
     lines = [
@@ -229,7 +235,8 @@ def write_report(rows: list[dict], out: Path, target: str, judge_errors: int) ->
         f"Target: {target} · {time.strftime('%Y-%m-%d %H:%M')} · cases in `eval/cases.json`, run with "
         "`python scripts/eval.py`",
         "",
-        f"**{passed} / {len(rows)} passed**"
+        f"**{passed} / {graded} passed**"
+        + (f" · {errors} not graded: the provider failed (rate limit), rerun them with --only" if errors else "")
         + (f" · median {sorted(seconds)[len(seconds) // 2]:.1f} s per answer" if seconds else "")
         + (f" · median {sorted(tokens)[len(tokens) // 2]:,} tokens per answer" if tokens else ""),
         "",
@@ -239,16 +246,24 @@ def write_report(rows: list[dict], out: Path, target: str, judge_errors: int) ->
         "",
         "| Group | Passed |",
         "|---|---|",
-        *[f"| {g} | {sum(r['passed'] for r in rs)} / {len(rs)} |" for g, rs in groups.items()],
+        *[
+            f"| {g} | {sum(r['passed'] for r in rs)} / {sum(not r.get('error') for r in rs)} |"
+            for g, rs in groups.items()
+        ],
         "",
         "| Case | Result | Tools called | Failed checks |",
         "|---|---|---|---|",
     ]
     for r in rows:
         failed = "; ".join(f"{n}: {d}" if d else n for n, ok, d in r["checks"] if not ok)
-        lines.append(f"| {r['id']} | {'✅' if r['passed'] else '❌'} | {', '.join(r['called']) or '-'} | {failed} |")
+        mark = "⚠️ provider error" if r.get("error") else "✅" if r["passed"] else "❌"
+        lines.append(f"| {r['id']} | {mark} | {', '.join(r['called']) or '-'} | {failed} |")
     out.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"\n{passed}/{len(rows)} passed -> {out.with_suffix('.md')}")
+    print(
+        f"\n{passed}/{graded} passed"
+        + (f", {errors} provider errors" if errors else "")
+        + f" -> {out.with_suffix('.md')}"
+    )
 
 
 if __name__ == "__main__":
