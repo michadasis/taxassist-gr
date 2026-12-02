@@ -114,8 +114,9 @@ CREATE TABLE IF NOT EXISTS chunks (
     document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     position    INTEGER NOT NULL,
     content     TEXT NOT NULL,
-    embedding   vector NOT NULL
+    embedding   vector  -- NULL: not embedded yet, found by keyword search only
 );
+ALTER TABLE chunks ALTER COLUMN embedding DROP NOT NULL;  -- databases made before that
 CREATE INDEX IF NOT EXISTS chunks_document_idx ON chunks(document_id);
 CREATE INDEX IF NOT EXISTS chunks_text_idx ON chunks USING gin (to_tsvector('greek', content));
 """
@@ -150,7 +151,7 @@ class PgVectorStore:
                 cur.executemany(
                     "INSERT INTO chunks (document_id, position, content, embedding) VALUES (%s, %s, %s, %s)",
                     [
-                        (doc_id, i, text, np.array(emb))
+                        (doc_id, i, text, None if emb is None else np.array(emb))
                         for i, (text, emb) in enumerate(zip(chunks, embeddings, strict=True))
                     ],
                 )
@@ -164,6 +165,7 @@ class PgVectorStore:
                 """
                 SELECT d.name, c.position, c.content, 1 - (c.embedding <=> %(q)s) AS score
                 FROM chunks c JOIN documents d ON d.id = c.document_id
+                WHERE c.embedding IS NOT NULL
                 ORDER BY c.embedding <=> %(q)s
                 LIMIT %(k)s
                 """,

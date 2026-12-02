@@ -4,3 +4,5 @@ __pycache__
 .ruff_cache
 tests
 .env
+data/index/embed-cache.jsonl
+data/feedback.jsonl

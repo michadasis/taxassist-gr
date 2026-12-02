@@ -30,3 +30,17 @@ def test_add_search_and_delete_in_postgres():
         assert store.keyword_search("και του", k=5) == []  # only stopwords: no query
     finally:
         assert store.delete_document(doc.id)
+
+
+def test_chunks_without_embeddings_are_found_by_keywords_only():
+    from app.rag.store import PgVectorStore
+
+    llm = FakeLLM()
+    store = PgVectorStore(URL)
+    doc = store.add_document("new.md", ["Ο φόρος πολυτελείας καταργήθηκε"], [None])  # not in the index yet
+    try:
+        [query] = llm.embed(["φόρος πολυτελείας"])
+        assert all(r.document != "new.md" for r in store.search(query, k=50))
+        assert any(r.document == "new.md" for r in store.keyword_search("πολυτελείας", k=5))
+    finally:
+        assert store.delete_document(doc.id)
