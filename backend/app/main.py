@@ -167,7 +167,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
 
     @app.get("/api/documents", response_model=list[DocumentOut])
     def list_documents(s: Services = Depends(get_services)):
-        return [DocumentOut(**vars(d)) for d in s.store.list_documents()]
+        catalog = s.agent.catalog  # title and official link, read from each document's header
+        return [DocumentOut(**vars(d), **catalog.get(d.name, {})) for d in s.store.list_documents()]
 
     @app.post("/api/documents", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
     def upload_document(file: UploadFile, s: Services = Depends(writable)):

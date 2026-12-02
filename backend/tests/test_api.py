@@ -110,3 +110,12 @@ def test_read_only_feedback_is_not_written_to_disk(tmp_path):
     with TestClient(create_app(settings)) as c:
         assert c.post("/api/feedback", json={"rating": "up", "question": "x", "answer": "y"}).status_code == 204
     assert not (tmp_path / "feedback.jsonl").exists()
+
+
+def test_documents_carry_their_title_and_official_link(tmp_path):
+    (tmp_path / "kfe.txt").write_text(
+        "# Κώδικας Φορολογίας Εισοδήματος\n\nΠηγή: https://minfin.gov.gr/kfe.pdf\n\nΆρθρο 1", encoding="utf-8"
+    )
+    with TestClient(create_app(isolated_settings(tmp_path))) as c:
+        [doc] = c.get("/api/documents").json()
+    assert doc["title"] == "Κώδικας Φορολογίας Εισοδήματος" and doc["url"] == "https://minfin.gov.gr/kfe.pdf"

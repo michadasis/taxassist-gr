@@ -35,6 +35,8 @@ class DocumentOut(BaseModel):
     name: str
     chunks: int
     created_at: datetime
+    title: str | None = None  # from the document's own header, e.g. the law and its version
+    url: str | None = None  # the official PDF
 
 
 class HealthOut(BaseModel):

@@ -38,6 +38,8 @@ export interface DocumentInfo {
   name: string;
   chunks: number;
   created_at: string;
+  title?: string | null; // the law and its version, when the document has a header
+  url?: string | null; // the official PDF
 }
 
 // A message as the chat screen shows it: the text plus what happened while it was written

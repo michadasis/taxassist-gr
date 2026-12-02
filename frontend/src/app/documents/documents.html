@@ -30,17 +30,26 @@
     <thead>
       <tr>
         <th>Έγγραφο</th>
-        <th>Κομμάτια</th>
-        <th>Προστέθηκε</th>
+        <th class="num">Κομμάτια</th>
         <th></th>
       </tr>
     </thead>
     <tbody>
       @for (doc of documents(); track doc.id) {
         <tr>
-          <td>{{ doc.name }}</td>
-          <td>{{ doc.chunks }}</td>
-          <td>{{ doc.created_at | date: 'short' }}</td>
+          <td>
+            @if (doc.url) {
+              <a class="title" [href]="doc.url" target="_blank" rel="noopener">{{
+                doc.title ?? doc.name
+              }}</a>
+            } @else {
+              <span class="title">{{ doc.title ?? doc.name }}</span>
+            }
+            @if (doc.title) {
+              <small class="file">{{ doc.name }}</small>
+            }
+          </td>
+          <td class="num">{{ doc.chunks }}</td>
           <td>
             @if (!readOnly()) {
               <button type="button" class="secondary" (click)="remove(doc)">Διαγραφή</button>
@@ -49,7 +58,7 @@
         </tr>
       } @empty {
         <tr>
-          <td colspan="4" class="hint">Δεν υπάρχουν έγγραφα ακόμα.</td>
+          <td colspan="3" class="hint">Δεν υπάρχουν έγγραφα ακόμα.</td>
         </tr>
       }
     </tbody>

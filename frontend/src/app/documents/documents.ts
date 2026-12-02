@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 
@@ -7,7 +6,7 @@ import { DocumentsService } from './documents.service';
 
 @Component({
   selector: 'app-documents',
-  imports: [DatePipe],
+  imports: [],
   templateUrl: './documents.html',
   styleUrl: './documents.css',
 })
