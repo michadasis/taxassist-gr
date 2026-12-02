@@ -66,10 +66,18 @@ function escapeHtml(text: string): string {
 
 /** Bold, italic and citations inside one line */
 function inline(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<em>$2</em>')
-    .replace(/\[(\d+)\]/g, '<span class="cite">$1</span>');
+  return (
+    text
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<em>$2</em>')
+      // [1] and also [1, 2] or [1][2]: one badge per source number
+      .replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (_, numbers: string) =>
+        numbers
+          .split(',')
+          .map((n) => `<span class="cite">${n.trim()}</span>`)
+          .join(''),
+      )
+  );
 }
 
 const TOOL_LABELS: Record<string, string> = {

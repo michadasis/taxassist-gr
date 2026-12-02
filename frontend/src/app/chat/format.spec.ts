@@ -35,4 +35,10 @@ describe('toolLabel', () => {
     expect(toolLabel('calculate_vat')).toBe('Υπολογισμός ΦΠΑ');
     expect(toolLabel('something_else')).toBe('something_else');
   });
+
+  it('turns a list of citations [1, 2] into one badge each', () => {
+    expect(formatAnswer('ΙΒΑΝ [1, 2].')).toBe(
+      'ΙΒΑΝ <span class="cite">1</span><span class="cite">2</span>.',
+    );
+  });
 });
