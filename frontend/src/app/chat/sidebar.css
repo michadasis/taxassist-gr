@@ -1,0 +1,138 @@
+:host {
+  display: contents;
+}
+
+aside {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  box-sizing: border-box;
+}
+
+.new {
+  display: block;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.new:hover,
+.new:focus-visible {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  outline: none;
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+h3 {
+  margin: 14px 8px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+li {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+li:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+li.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+li a {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.delete {
+  visibility: hidden;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  padding: 4px 8px;
+  margin-right: 2px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+li:hover .delete,
+li.active .delete,
+.delete:focus-visible {
+  visibility: visible;
+}
+.delete:hover {
+  color: var(--danger);
+}
+
+.empty,
+.note {
+  margin: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.backdrop {
+  display: none;
+}
+
+/* Phones and narrow windows: the list slides in from the left over the chat */
+@media (max-width: 900px) {
+  aside {
+    position: fixed;
+    z-index: 20;
+    top: 64px;
+    bottom: 0;
+    left: 0;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 4px 0 18px rgb(0 0 0 / 0.25);
+  }
+  :host(.open) aside {
+    transform: none;
+  }
+  :host(.open) .backdrop {
+    display: block;
+    position: fixed;
+    z-index: 19;
+    inset: 64px 0 0 0;
+    background: rgb(0 0 0 / 0.35);
+  }
+  .delete {
+    visibility: visible; /* no hover on touch screens */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  aside {
+    transition: none;
+  }
+}

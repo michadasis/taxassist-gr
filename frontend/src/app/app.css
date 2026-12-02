@@ -33,3 +33,32 @@ nav a.active {
   color: var(--text);
   background: var(--bg);
 }
+.brand,
+nav a {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  header {
+    padding: 0 12px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 8px;
+  }
+  .brand img {
+    width: 26px;
+    height: 26px;
+  }
+  nav {
+    gap: 2px;
+  }
+  nav a {
+    padding: 7px 9px;
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 370px) {
+  .brand > span {
+    display: none; /* the logo alone on very narrow phones */
+  }
+}

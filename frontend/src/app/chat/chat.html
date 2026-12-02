@@ -1,140 +1,136 @@
-<section class="chat">
-  <div class="messages" #scroller>
-    @if (notFound()) {
-      <div class="empty">
-        <h2>Δεν βρέθηκε αυτή η συζήτηση</h2>
-        <p>
-          Οι συζητήσεις αποθηκεύονται μόνο στον browser όπου έγιναν, και μπορεί να έχει διαγραφεί.
-        </p>
-        <a routerLink="/" class="button">Νέα συζήτηση</a>
-      </div>
-    } @else if (!id()) {
-      <div class="empty">
-        <h2>Ρώτα κάτι για τη φορολογία</h2>
-        <p>
-          Απαντάω από τα έγγραφα της βάσης γνώσης και κάνω τους υπολογισμούς με εργαλεία, όχι από
-          μνήμης.
-        </p>
-        <div class="examples">
-          @for (example of examples(); track example) {
-            <button type="button" (click)="send(example)">{{ example }}</button>
-          } @empty {
-            @for (placeholder of [1, 2, 3, 4]; track placeholder) {
-              <div class="placeholder" aria-hidden="true"></div>
-            }
-          }
+<div class="layout">
+  <app-conversation-sidebar
+    [activeId]="id()"
+    [open]="sidebarOpen()"
+    (closed)="sidebarOpen.set(false)"
+  />
+  <section class="chat">
+    <button
+      type="button"
+      class="menu"
+      aria-label="Οι συζητήσεις μου"
+      (click)="sidebarOpen.set(true)"
+    >
+      ☰
+    </button>
+    <div class="messages" #scroller>
+      @if (notFound()) {
+        <div class="empty">
+          <h2>Δεν βρέθηκε αυτή η συζήτηση</h2>
+          <p>
+            Οι συζητήσεις αποθηκεύονται μόνο στον browser όπου έγιναν, και μπορεί να έχει διαγραφεί.
+          </p>
+          <a routerLink="/" class="button">Νέα συζήτηση</a>
         </div>
-        <button
-          type="button"
-          class="more secondary"
-          (click)="loadExamples()"
-          [disabled]="!examples().length"
-        >
-          Άλλες ερωτήσεις
-        </button>
-
-        @if (conversations().length) {
-          <section class="history">
-            <h3>Οι συζητήσεις μου</h3>
-            <ul>
-              @for (c of conversations(); track c.id) {
-                <li>
-                  <a [routerLink]="['/c', c.id]">{{ c.title }}</a>
-                  <time [attr.datetime]="c.updatedAt">{{ when(c.updatedAt) }}</time>
-                  <button
-                    type="button"
-                    class="delete"
-                    title="Διαγραφή"
-                    [attr.aria-label]="'Διαγραφή: ' + c.title"
-                    (click)="remove(c.id)"
-                  >
-                    ✕
-                  </button>
-                </li>
+      } @else if (!id()) {
+        <div class="empty">
+          <h2>Ρώτα κάτι για τη φορολογία</h2>
+          <p>
+            Απαντάω από τα έγγραφα της βάσης γνώσης και κάνω τους υπολογισμούς με εργαλεία, όχι από
+            μνήμης.
+          </p>
+          <div class="examples">
+            @for (example of examples(); track example) {
+              <button type="button" (click)="send(example)">{{ example }}</button>
+            } @empty {
+              @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+                <div class="placeholder" aria-hidden="true"></div>
               }
-            </ul>
-            <p class="note">Οι συζητήσεις αποθηκεύονται μόνο σε αυτόν τον browser.</p>
-          </section>
-        }
-      </div>
-    } @else if (messages().length) {
-      <div class="toolbar">
-        <button type="button" class="secondary" (click)="save()" [disabled]="busy()">
-          Αποθήκευση ως αρχείο
-        </button>
-      </div>
-    }
-
-    @for (message of messages(); track $index; let i = $index) {
-      <article class="message" [class.user]="message.role === 'user'">
-        @if (message.role === 'user') {
-          <p class="bubble">{{ message.content }}</p>
-        } @else {
-          @for (tool of message.tools; track $index) {
-            <div class="tool">
-              <span class="dot"></span>{{ toolLabel(tool.name) }}
-              <code>{{ tool.arguments | json }}</code>
-            </div>
-          }
-          <div class="bubble answer">
-            @if (message.content) {
-              <div class="answer-md" [innerHTML]="format(message.content)"></div>
-            } @else if (message.streaming) {
-              <span class="typing">Σκέφτομαι…</span>
-            }
-            @if (message.error) {
-              <p class="error">{{ message.error }}</p>
             }
           </div>
-          @if (message.sources.length) {
-            <details class="sources">
-              <summary>Πηγές ({{ message.sources.length }})</summary>
-              @for (source of message.sources; track source.n) {
-                <div class="source">
-                  <span class="cite">{{ source.n }}</span>
-                  @if (source.url) {
-                    <a [href]="source.url" target="_blank" rel="noopener">{{ source.title }}</a>
-                  } @else {
-                    <strong>{{ source.title }}</strong>
-                  }
-                  <p>{{ source.content }}</p>
-                </div>
+          <button
+            type="button"
+            class="more secondary"
+            (click)="loadExamples()"
+            [disabled]="!examples().length"
+          >
+            Άλλες ερωτήσεις
+          </button>
+        </div>
+      } @else if (messages().length) {
+        <div class="toolbar">
+          <button type="button" class="secondary" (click)="save()" [disabled]="busy()">
+            Αποθήκευση ως αρχείο
+          </button>
+        </div>
+      }
+
+      @for (message of messages(); track $index; let i = $index) {
+        <article class="message" [class.user]="message.role === 'user'">
+          @if (message.role === 'user') {
+            <p class="bubble">{{ message.content }}</p>
+          } @else {
+            @for (tool of message.tools; track $index) {
+              <div class="tool">
+                <span class="dot"></span>{{ toolLabel(tool.name) }}
+                <code>{{ tool.arguments | json }}</code>
+              </div>
+            }
+            <div class="bubble answer">
+              @if (message.content) {
+                <div class="answer-md" [innerHTML]="format(message.content)"></div>
+              } @else if (message.streaming) {
+                <span class="typing">Σκέφτομαι…</span>
               }
-            </details>
-          }
-          @if (!message.streaming && message.content) {
-            <div class="meta">
-              <span class="stats">{{ statsLabel(message) }}</span>
-              @if (message.rating) {
-                <span class="thanks">Ευχαριστώ για τη βαθμολογία</span>
-              } @else {
-                <button type="button" class="rate" title="Καλή απάντηση" (click)="rate(i, 'up')">
-                  👍
-                </button>
-                <button type="button" class="rate" title="Κακή απάντηση" (click)="rate(i, 'down')">
-                  👎
-                </button>
+              @if (message.error) {
+                <p class="error">{{ message.error }}</p>
               }
             </div>
+            @if (message.sources.length) {
+              <details class="sources">
+                <summary>Πηγές ({{ message.sources.length }})</summary>
+                @for (source of message.sources; track source.n) {
+                  <div class="source">
+                    <span class="cite">{{ source.n }}</span>
+                    @if (source.url) {
+                      <a [href]="source.url" target="_blank" rel="noopener">{{ source.title }}</a>
+                    } @else {
+                      <strong>{{ source.title }}</strong>
+                    }
+                    <p>{{ source.content }}</p>
+                  </div>
+                }
+              </details>
+            }
+            @if (!message.streaming && message.content) {
+              <div class="meta">
+                <span class="stats">{{ statsLabel(message) }}</span>
+                @if (message.rating) {
+                  <span class="thanks">Ευχαριστώ για τη βαθμολογία</span>
+                } @else {
+                  <button type="button" class="rate" title="Καλή απάντηση" (click)="rate(i, 'up')">
+                    👍
+                  </button>
+                  <button
+                    type="button"
+                    class="rate"
+                    title="Κακή απάντηση"
+                    (click)="rate(i, 'down')"
+                  >
+                    👎
+                  </button>
+                }
+              </div>
+            }
           }
-        }
-      </article>
-    }
-  </div>
+        </article>
+      }
+    </div>
 
-  <form class="composer" (submit)="$event.preventDefault(); send()">
-    <input
-      type="text"
-      placeholder="π.χ. Πόσος φόρος για 32.000 €;"
-      aria-label="Ερώτηση"
-      [value]="draft()"
-      (input)="draft.set($any($event.target).value)"
-    />
-    @if (busy()) {
-      <button type="button" class="secondary" (click)="stop()">Διακοπή</button>
-    } @else {
-      <button type="submit" [disabled]="!canSend()">Αποστολή</button>
-    }
-  </form>
-  <p class="disclaimer">Demo project. Οι απαντήσεις δεν είναι φορολογική συμβουλή.</p>
-</section>
+    <form class="composer" (submit)="$event.preventDefault(); send()">
+      <input
+        type="text"
+        placeholder="π.χ. Πόσος φόρος για 32.000 €;"
+        aria-label="Ερώτηση"
+        [value]="draft()"
+        (input)="draft.set($any($event.target).value)"
+      />
+      @if (busy()) {
+        <button type="button" class="secondary" (click)="stop()">Διακοπή</button>
+      } @else {
+        <button type="submit" [disabled]="!canSend()">Αποστολή</button>
+      }
+    </form>
+    <p class="disclaimer">Demo project. Οι απαντήσεις δεν είναι φορολογική συμβουλή.</p>
+  </section>
+</div>

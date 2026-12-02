@@ -1,10 +1,37 @@
+.layout {
+  display: flex;
+  height: calc(100vh - 64px);
+}
 .chat {
+  position: relative;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 64px);
+  height: 100%;
   max-width: 860px;
   margin: 0 auto;
   padding: 0 16px;
+  box-sizing: border-box;
+}
+.menu {
+  display: none;
+}
+@media (max-width: 900px) {
+  .menu {
+    display: block;
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 5;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
 }
 
 .messages {
@@ -25,7 +52,7 @@
 }
 .examples {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* 4 questions: two rows of two */
   gap: 10px;
   margin-top: 20px;
 }
@@ -201,71 +228,6 @@
   font-weight: 600;
   color: var(--accent);
 }
-.history {
-  margin: 34px auto 0;
-  max-width: 640px;
-  text-align: left;
-}
-.history h3 {
-  font-size: 0.95rem;
-  color: var(--muted);
-  margin: 0 0 8px;
-}
-.history ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.history li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 8px 8px 14px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
-.history li:first-child {
-  border-top: none;
-}
-.history li:hover {
-  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
-}
-.history a {
-  flex: 1;
-  color: var(--text);
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.history a:hover {
-  color: var(--accent);
-}
-.history time {
-  color: var(--muted);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-.history .delete {
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--muted);
-  padding: 2px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.history .delete:hover,
-.history .delete:focus-visible {
-  color: var(--danger);
-  border-color: var(--border);
-}
-.history .note {
-  font-size: 0.8rem;
-  margin-top: 8px;
-}
 .toolbar {
   display: flex;
   justify-content: flex-end;
@@ -284,4 +246,13 @@
   color: #fff;
   text-decoration: none;
   font-weight: 600;
+}
+@media (max-width: 600px) {
+  .examples {
+    grid-template-columns: 1fr;
+  }
+}
+.messages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }

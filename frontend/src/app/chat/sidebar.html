@@ -1,0 +1,32 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<aside aria-label="Οι συζητήσεις μου">
+  <a routerLink="/" class="new" (click)="closed.emit()">+ Νέα συζήτηση</a>
+
+  <nav class="list">
+    @for (group of groups(); track group.label) {
+      <h3>{{ group.label }}</h3>
+      <ul>
+        @for (c of group.conversations; track c.id) {
+          <li [class.active]="c.id === activeId()">
+            <a [routerLink]="['/c', c.id]" [title]="c.title" (click)="closed.emit()">{{
+              c.title
+            }}</a>
+            <button
+              type="button"
+              class="delete"
+              title="Διαγραφή"
+              [attr.aria-label]="'Διαγραφή: ' + c.title"
+              (click)="remove(c.id)"
+            >
+              ✕
+            </button>
+          </li>
+        }
+      </ul>
+    } @empty {
+      <p class="empty">Οι συζητήσεις σου θα εμφανίζονται εδώ.</p>
+    }
+  </nav>
+
+  <p class="note">Αποθηκεύονται μόνο σε αυτόν τον browser.</p>
+</aside>

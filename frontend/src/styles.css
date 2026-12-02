@@ -93,3 +93,8 @@ input[type='text'] {
   border-left: 3px solid var(--border);
   color: var(--muted);
 }
+
+/* Scrollbars in the colours of the theme instead of the system's light grey */
+html {
+  scrollbar-color: var(--border) var(--bg);
+}

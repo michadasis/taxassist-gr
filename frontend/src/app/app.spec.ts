@@ -17,7 +17,7 @@ describe('App', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.brand')?.textContent).toContain('TaxAssist');
     expect([...el.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual([
-      'Νέα συζήτηση',
+      'Συζητήσεις',
       'Έγγραφα',
     ]);
   });

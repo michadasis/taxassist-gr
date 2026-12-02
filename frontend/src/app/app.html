@@ -4,9 +4,7 @@
     <span>TaxAssist <span class="gr">GR</span></span>
   </a>
   <nav>
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-      >Νέα συζήτηση</a
-    >
+    <a routerLink="/" [class.active]="onChat()">Συζητήσεις</a>
     <a routerLink="/documents" routerLinkActive="active">Έγγραφα</a>
   </nav>
 </header>
