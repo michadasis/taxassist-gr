@@ -1,6 +1,14 @@
 <section class="chat">
   <div class="messages" #scroller>
-    @if (messages().length === 0) {
+    @if (notFound()) {
+      <div class="empty">
+        <h2>Δεν βρέθηκε αυτή η συζήτηση</h2>
+        <p>
+          Οι συζητήσεις αποθηκεύονται μόνο στον browser όπου έγιναν, και μπορεί να έχει διαγραφεί.
+        </p>
+        <a routerLink="/" class="button">Νέα συζήτηση</a>
+      </div>
+    } @else if (!id()) {
       <div class="empty">
         <h2>Ρώτα κάτι για τη φορολογία</h2>
         <p>
@@ -23,6 +31,36 @@
           [disabled]="!examples().length"
         >
           Άλλες ερωτήσεις
+        </button>
+
+        @if (conversations().length) {
+          <section class="history">
+            <h3>Οι συζητήσεις μου</h3>
+            <ul>
+              @for (c of conversations(); track c.id) {
+                <li>
+                  <a [routerLink]="['/c', c.id]">{{ c.title }}</a>
+                  <time [attr.datetime]="c.updatedAt">{{ when(c.updatedAt) }}</time>
+                  <button
+                    type="button"
+                    class="delete"
+                    title="Διαγραφή"
+                    [attr.aria-label]="'Διαγραφή: ' + c.title"
+                    (click)="remove(c.id)"
+                  >
+                    ✕
+                  </button>
+                </li>
+              }
+            </ul>
+            <p class="note">Οι συζητήσεις αποθηκεύονται μόνο σε αυτόν τον browser.</p>
+          </section>
+        }
+      </div>
+    } @else if (messages().length) {
+      <div class="toolbar">
+        <button type="button" class="secondary" (click)="save()" [disabled]="busy()">
+          Αποθήκευση ως αρχείο
         </button>
       </div>
     }

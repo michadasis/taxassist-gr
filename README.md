@@ -34,6 +34,10 @@ read-only knowledge base)
   model writes a question each passage answers, plus one calculation with random numbers.
 - **Every answer shows what it cost and where it came from:** seconds and tokens under the answer (and one log
   line per answer), and each source with the law's title, its version and a link to the official PDF.
+- **Conversations with their own link, saved in the browser:** the first question turns `/` into `/c/<id>`, so
+  the back button returns to a new conversation and a link can be reopened or refreshed. Conversations are kept
+  in the browser's localStorage (the 50 most recent; the API stays stateless) and listed on the home screen, and
+  each one downloads as a Markdown file with its questions, answers and source links.
 - **👍 / 👎 on answers:** saved as JSON lines locally, written to the log on the read-only demo. The bad answers
   are where new evaluation cases come from.
 - **An evaluation set:** 35 questions with known answers, run against the real model (see [Evaluation](#evaluation)).
