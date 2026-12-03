@@ -19,7 +19,7 @@ from fastapi.responses import StreamingResponse
 from app.agent import Agent
 from app.config import Settings, get_settings
 from app.llm import LLM, create_llm
-from app.rag.catalog import read_catalog
+from app.rag.catalog import read_catalog, read_header
 from app.rag.index import load_index
 from app.rag.ingest import SUPPORTED, add_unembedded, ingest, ingest_folder
 from app.rag.store import MemoryStore, PgVectorStore, VectorStore
@@ -168,7 +168,13 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     @app.get("/api/documents", response_model=list[DocumentOut])
     def list_documents(s: Services = Depends(get_services)):
         catalog = s.agent.catalog  # title and official link, read from each document's header
-        return [DocumentOut(**vars(d), **catalog.get(d.name, {})) for d in s.store.list_documents()]
+        documents = s.store.list_documents()
+        for d in documents:
+            if d.name not in catalog:
+                # An uploaded document: its header ("# Title") is in its first chunk, which lives in the store
+                # (in PostgreSQL it outlives a restart, the catalog does not)
+                catalog[d.name] = read_header(s.store.first_chunk(d.id))
+        return [DocumentOut(**vars(d), **catalog[d.name]) for d in documents]
 
     @app.post("/api/documents", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
     def upload_document(file: UploadFile, s: Services = Depends(writable)):

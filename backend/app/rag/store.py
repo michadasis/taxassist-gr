@@ -41,6 +41,7 @@ class VectorStore(Protocol):
     def delete_document(self, doc_id: int) -> bool: ...
     def count_chunks(self) -> int: ...
     def sample_passages(self, n: int) -> list[str]: ...
+    def first_chunk(self, doc_id: int) -> str: ...
 
 
 def is_passage(text: str) -> bool:
@@ -117,6 +118,9 @@ class MemoryStore:
         while len(passages) < n and documents:
             passages.append(random.choice(random.choice(documents)))
         return passages
+
+    def first_chunk(self, doc_id: int) -> str:
+        return next((c.content for c in self._chunks if c.doc_id == doc_id and c.position == 0), "")
 
     def count_chunks(self) -> int:
         return len(self._chunks)
@@ -241,6 +245,13 @@ class PgVectorStore:
         passages = [content for (content,) in rows if is_passage(content)]
         random.shuffle(passages)
         return passages[:n]
+
+    def first_chunk(self, doc_id: int) -> str:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT content FROM chunks WHERE document_id = %s AND position = 0", (doc_id,)
+            ).fetchone()
+        return row[0] if row else ""
 
     def count_chunks(self) -> int:
         with self._connect() as conn:

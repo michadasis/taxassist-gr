@@ -119,3 +119,11 @@ def test_documents_carry_their_title_and_official_link(tmp_path):
     with TestClient(create_app(isolated_settings(tmp_path))) as c:
         [doc] = c.get("/api/documents").json()
     assert doc["title"] == "Κώδικας Φορολογίας Εισοδήματος" and doc["url"] == "https://minfin.gov.gr/kfe.pdf"
+
+
+def test_an_uploaded_document_gets_the_title_of_its_header(tmp_path):
+    with TestClient(create_app(isolated_settings(tmp_path))) as c:
+        text = "# Εγκύκλιος για τις δόσεις\n\nΚείμενο της εγκυκλίου.".encode()
+        doc = c.post("/api/documents", files={"file": ("egkyklios.md", text, "text/markdown")}).json()
+        [listed] = [d for d in c.get("/api/documents").json() if d["id"] == doc["id"]]
+    assert listed["title"] == "Εγκύκλιος για τις δόσεις"

@@ -57,3 +57,14 @@ def test_random_passages_come_from_postgres_too():
         assert long_text in store.sample_passages(50)  # the short chunk is never picked
     finally:
         assert store.delete_document(doc.id)
+
+
+def test_first_chunk_from_postgres():
+    from app.rag.store import PgVectorStore
+
+    store = PgVectorStore(URL)
+    doc = store.add_document("head.md", ["# Τίτλος\n\nπρώτο", "δεύτερο"], [None, None])
+    try:
+        assert store.first_chunk(doc.id).startswith("# Τίτλος")
+    finally:
+        assert store.delete_document(doc.id)
