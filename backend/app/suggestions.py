@@ -16,7 +16,7 @@ import threading
 import time
 
 from app.llm import LLM, TextDelta
-from app.rag.store import MemoryStore, VectorStore
+from app.rag.store import VectorStore
 
 log = logging.getLogger("taxassist")
 POOL_SIZE = 9
@@ -30,25 +30,31 @@ Reply with only a JSON array of {n} strings, in the same order as the passages.
 {passages}"""
 
 
-def calculation_question(rng: random.Random) -> str:
-    """A question with random numbers, answered by calculate_income_tax, calculate_inheritance_tax or calculate_vat"""
-    kind = rng.choice(["income", "income_family", "inheritance", "parental", "vat"])
+KINDS = ("income", "income_family", "inheritance", "parental", "vat")
+
+
+def calculation_question(rng: random.Random, kinds: tuple[str, ...] | list[str] = KINDS) -> tuple[str, str]:
+    """(kind, question) with random numbers, answered by calculate_income_tax, calculate_inheritance_tax or
+    calculate_vat. `kinds` limits the choice, so that one screen never shows two questions of the same kind."""
+    kind = rng.choice(list(kinds))
     if kind == "income":
         income = rng.randrange(12, 90) * 1_000
-        return f"Πόσος είναι ο φόρος εισοδήματος για {income:,} € το 2026;".replace(",", ".")
+        return kind, f"Πόσος είναι ο φόρος εισοδήματος για {income:,} € το 2026;".replace(",", ".")
     if kind == "income_family":
         income, age = rng.randrange(15, 45) * 1_000, rng.randrange(23, 45)
         children = rng.choice(["ένα παιδί", "δύο παιδιά", "τρία παιδιά", "τέσσερα παιδιά"])
-        return f"Είμαι {age} ετών με {children} και εισόδημα {income:,} €. Πόσο φόρο πληρώνω το 2026;".replace(",", ".")
+        return kind, f"Είμαι {age} ετών με {children} και εισόδημα {income:,} €. Πόσο φόρο πληρώνω το 2026;".replace(
+            ",", "."
+        )
     if kind == "inheritance":
         who = rng.choice(["τον πατέρα μου", "τη γιαγιά μου", "τον θείο μου", "τον αδελφό μου", "έναν φίλο μου"])
         value = rng.randrange(5, 80) * 10_000
-        return f"Κληρονομώ {value:,} € από {who}. Πόσος είναι ο φόρος κληρονομιάς;".replace(",", ".")
+        return kind, f"Κληρονομώ {value:,} € από {who}. Πόσος είναι ο φόρος κληρονομιάς;".replace(",", ".")
     if kind == "parental":
         value = rng.randrange(10, 120) * 10_000
-        return f"Γονική παροχή ακινήτου {value:,} € στο παιδί μου: πληρώνει φόρο;".replace(",", ".")
+        return kind, f"Γονική παροχή ακινήτου {value:,} € στο παιδί μου: πληρώνει φόρο;".replace(",", ".")
     amount = rng.randrange(50, 5_000) * 10
-    return f"Πόσο ΦΠΑ περιέχει ένα τιμολόγιο {amount:,} € με ΦΠΑ 24%;".replace(",", ".")
+    return kind, f"Πόσο ΦΠΑ περιέχει ένα τιμολόγιο {amount:,} € με ΦΠΑ 24%;".replace(",", ".")
 
 
 class Suggestions:
@@ -66,10 +72,14 @@ class Suggestions:
                 self.pool = self._from_documents(POOL_SIZE)
                 self.made_at = time.time()
             picked = self.rng.sample(self.pool, min(n - 1, len(self.pool)))
-        while len(picked) < n:
-            question = calculation_question(self.rng)
-            if question not in picked:
-                picked.append(question)
+        kinds = list(KINDS)  # different kinds of calculation, if several are needed
+        # (the two kinds of income question count as one, they look alike)
+        while len(picked) < n and kinds:
+            kind, question = calculation_question(self.rng, kinds)
+            kinds.remove(kind)
+            if kind in ("income", "income_family"):
+                kinds = [k for k in kinds if k not in ("income", "income_family")]
+            picked.append(question)
         self.rng.shuffle(picked)
         return picked
 
@@ -94,17 +104,9 @@ class Suggestions:
             return []
 
     def _random_passages(self, n: int) -> list[str]:
-        """Random chunks with real content, from as many different documents as possible"""
-        if not isinstance(self.store, MemoryStore):
-            return []  # the Postgres store has no cheap "random chunk"; template questions only
-        by_document: dict[int, list[str]] = {}
-        for c in self.store._chunks:
-            # Skip short pieces and tables of contents (many "Άρθρο" headings in one chunk)
-            if len(c.content) > 600 and c.content.count("Άρθρο ") < 6:
-                by_document.setdefault(c.doc_id, []).append(c.content)
-        documents = list(by_document.values())
-        self.rng.shuffle(documents)
-        passages = [self.rng.choice(chunks) for chunks in documents[:n]]
-        while len(passages) < n and documents:
-            passages.append(self.rng.choice(self.rng.choice(documents)))
-        return passages
+        """Random passages of the knowledge base, from the store: in memory or in PostgreSQL"""
+        try:
+            return self.store.sample_passages(n)
+        except Exception as e:
+            log.warning("could not read random passages: %s", e)
+            return []

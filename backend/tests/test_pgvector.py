@@ -44,3 +44,16 @@ def test_chunks_without_embeddings_are_found_by_keywords_only():
         assert any(r.document == "new.md" for r in store.keyword_search("πολυτελείας", k=5))
     finally:
         assert store.delete_document(doc.id)
+
+
+def test_random_passages_come_from_postgres_too():
+    from app.rag.store import PgVectorStore
+
+    llm = FakeLLM()
+    store = PgVectorStore(URL)
+    long_text = "Ο φόρος υπολογίζεται κλιμακωτά για κάθε τμήμα του εισοδήματος. " * 15
+    doc = store.add_document("passages.md", [long_text, "μικρό"], llm.embed([long_text, "μικρό"]))
+    try:
+        assert long_text in store.sample_passages(50)  # the short chunk is never picked
+    finally:
+        assert store.delete_document(doc.id)

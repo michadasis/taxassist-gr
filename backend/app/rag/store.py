@@ -8,6 +8,7 @@ Both also do keyword search, for hybrid search (see keyword.py).
 """
 
 import math
+import random
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -39,6 +40,12 @@ class VectorStore(Protocol):
     def list_documents(self) -> list[DocumentInfo]: ...
     def delete_document(self, doc_id: int) -> bool: ...
     def count_chunks(self) -> int: ...
+    def sample_passages(self, n: int) -> list[str]: ...
+
+
+def is_passage(text: str) -> bool:
+    """Real content, not a short piece or a table of contents (many "Άρθρο" headings in one chunk)"""
+    return len(text) > 600 and text.count("Άρθρο ") < 6
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -97,6 +104,19 @@ class MemoryStore:
         self._chunks = [c for c in self._chunks if c.doc_id != doc_id]
         self._bm25 = None
         return True
+
+    def sample_passages(self, n: int) -> list[str]:
+        """Random passages, from as many different documents as possible"""
+        by_document: dict[int, list[str]] = {}
+        for c in self._chunks:
+            if is_passage(c.content):
+                by_document.setdefault(c.doc_id, []).append(c.content)
+        documents = list(by_document.values())
+        random.shuffle(documents)
+        passages = [random.choice(chunks) for chunks in documents[:n]]
+        while len(passages) < n and documents:
+            passages.append(random.choice(random.choice(documents)))
+        return passages
 
     def count_chunks(self) -> int:
         return len(self._chunks)
@@ -206,6 +226,21 @@ class PgVectorStore:
         with self._connect() as conn:
             deleted = conn.execute("DELETE FROM documents WHERE id = %s", (doc_id,)).rowcount
         return deleted > 0  # the chunks go too, thanks to ON DELETE CASCADE
+
+    def sample_passages(self, n: int) -> list[str]:
+        """One random passage per document (DISTINCT ON keeps the first row of each document after the
+        random order), then n of those documents at random"""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT DISTINCT ON (document_id) content FROM chunks
+                WHERE length(content) > 600
+                ORDER BY document_id, random()
+                """
+            ).fetchall()
+        passages = [content for (content,) in rows if is_passage(content)]
+        random.shuffle(passages)
+        return passages[:n]
 
     def count_chunks(self) -> int:
         with self._connect() as conn:

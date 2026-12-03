@@ -40,7 +40,7 @@ def test_without_a_working_model_all_questions_are_calculations():
 def test_calculation_questions_use_greek_number_format():
     rng = random.Random(3)
     for _ in range(20):
-        q = calculation_question(rng)
+        _, q = calculation_question(rng)
         assert "€" in q and not re.search(r"\d,\d", q)  # 25.000, not 25,000
 
 
@@ -53,3 +53,12 @@ def test_the_pool_is_reused_so_page_views_cost_nothing():
     s.get(4)
     s.get(4)
     assert len(calls) == 1
+
+
+def test_calculation_questions_on_one_screen_are_of_different_kinds():
+    # FakeLLM writes no JSON: all four questions are calculations
+    for seed in range(20):
+        questions = Suggestions(store_with(5), FakeLLM(), random.Random(seed)).get(4)
+        income = [q for q in questions if "φόρο εισοδήματος" in q or "Πόσο φόρο πληρώνω" in q]
+        assert len(income) <= 1, questions
+        assert len(set(questions)) == len(questions)
